@@ -1,0 +1,12 @@
+{
+  "name": "دستیار صوتی و برنامه‌ریز هوشمند",
+  "short_name": "دستیار صوتی",
+  "description": "برنامه‌ریز صوتی هوشمند، تقویم شمسی، یادداشت و حساب‌کتاب، و کیف مدارک",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#4f46e5"
+}
