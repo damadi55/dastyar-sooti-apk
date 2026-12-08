@@ -1,0 +1,3487 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>دستیار صوتی و برنامه‌ریز هوشمند</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'Tahoma', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+      overscroll-behavior: none;
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+
+    /* انیمیشن امواج صوتی اطراف دکمه میکروفون */
+    @keyframes pulse-ring {
+      0% {
+        transform: scale(0.92);
+        opacity: 0.85;
+      }
+      70% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+    }
+
+    .mic-pulse::before,
+    .mic-pulse::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      z-index: -1;
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    .mic-pulse::after {
+      animation-delay: 0.6s;
+    }
+
+    /* اکولایزر کوچک هنگام ضبط */
+    @keyframes sound-bar {
+      0%, 100% {
+        height: 6px;
+      }
+      50% {
+        height: 22px;
+      }
+    }
+
+    .eq-bar {
+      animation: sound-bar 0.7s ease-in-out infinite;
+    }
+
+    .eq-bar:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    .eq-bar:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+
+    .eq-bar:nth-child(4) {
+      animation-delay: 0.45s;
+    }
+
+    /* اسکرول‌بار مخفی برای لیست‌ها و تب‌ها */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* تضمین شناور ماندن واقعی دکمه میکروفون در پایین صفحه نمایش (Viewport) */
+    #floating-mic-wrapper {
+      position: fixed !important;
+      bottom: 20px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      z-index: 9999 !important;
+      margin: 0 !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-[100dvh] w-full max-w-[100vw] overflow-x-hidden select-none transition-colors duration-200">
+
+  <!-- کانتینر اصلی با عرض و ارتفاع استاندارد موبایل -->
+  <div class="max-w-[430px] mx-auto min-h-[100dvh] w-full flex flex-col relative px-3.5 pt-3 pb-28 gap-2.5">
+
+    <!-- هدر بالایی استاندارد موبایل -->
+    <header class="shrink-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse shrink-0"></span>
+            <h1 class="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">دستیار صوتی من</h1>
+          </div>
+          <p id="header-jalali-date" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">در حال بارگذاری تاریخ...</p>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <!-- دکمه راهنمای نصب روی صفحه اصلی گوشی -->
+          <button
+            onclick="openModal('pwa-modal')"
+            title="نصب روی گوشی"
+            class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition active:scale-95"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          </button>
+
+          <!-- نشانگر وضعیت موتور هوش مصنوعی -->
+          <button
+            onclick="openModal('settings-modal')"
+            title="تنظیمات و موتور هوش مصنوعی"
+            class="px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition active:scale-95 flex items-center gap-1"
+          >
+            <span id="engine-badge-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span id="engine-badge-text" class="text-[10px] font-bold hidden sm:inline">موتور هوشمند</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+
+          <!-- تغییر حالت شب و روز -->
+          <button
+            onclick="toggleDarkMode()"
+            title="تغییر تم"
+            class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition active:scale-95"
+          >
+            <svg id="theme-icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- بنر وضعیت مجوز نوتیفیکیشن -->
+      <div id="notif-banner" class="hidden mt-2 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-amber-800 dark:text-amber-200 truncate">اعلان‌های یادآور را فعال کنید.</span>
+        <button onclick="requestNotificationPermission()" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold active:scale-95">فعال‌سازی</button>
+      </div>
+    </header>
+
+    <!-- بخش نمایش زنده تشخیص صدا و کارت تایید هوش مصنوعی -->
+    <section id="voice-assistant-section" class="shrink-0 space-y-2">
+      <!-- کارت راهنمای سریع یا متن در حال ضبط -->
+      <div id="live-transcript-box" class="bg-white dark:bg-slate-900 rounded-2xl p-3 shadow-sm border border-slate-200/80 dark:border-slate-800 transition-all">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span id="status-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">
+            آماده شنیدن دستور شما
+          </span>
+          <div id="eq-indicator" class="hidden items-end gap-1 h-4 shrink-0">
+            <span class="eq-bar w-1 bg-rose-500 rounded-full"></span>
+            <span class="eq-bar w-1 bg-rose-500 rounded-full"></span>
+            <span class="eq-bar w-1 bg-rose-500 rounded-full"></span>
+            <span class="eq-bar w-1 bg-rose-500 rounded-full"></span>
+          </div>
+        </div>
+
+        <p id="transcript-text" class="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
+          میکروفون را بزنید و بگویید:
+          <span class="text-indigo-600 dark:text-indigo-400 font-semibold">«دو دی ۱۰ صبح جلسه با علی»</span>
+          یا
+          <span class="text-emerald-600 dark:text-emerald-400 font-semibold">«ده تومن به حسن قرض دادم»</span>
+        </p>
+
+        <!-- نوار اصلاح سریع متن شنیده‌شده -->
+        <div id="quick-reparse-bar" class="hidden mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+          <input
+            id="heard-edit-input"
+            type="text"
+            class="flex-1 min-w-0 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs rounded-xl px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
+          />
+          <button onclick="reparseEditedTranscript()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-bold shrink-0 active:scale-95 transition">
+            ثبت مجدد
+          </button>
+        </div>
+
+        <!-- ورودی متنی جایگزین -->
+        <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+          <input
+            id="manual-input"
+            type="text"
+            placeholder="یا اینجا بنویسید: دو دی جلسه با علی..."
+            class="flex-1 min-w-0 bg-slate-100 dark:bg-slate-800/90 text-xs rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+            onkeydown="if (event.key === 'Enter') handleManualSubmit()"
+          />
+          <button onclick="handleManualSubmit()" class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-95 transition shrink-0" title="ثبت دستور">
+            <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- کارت پیش‌نمایش هوشمند "متوجه شدم" (فشرده برای حفظ فضای صفحه) -->
+      <div id="ai-confirmation-card" class="hidden bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-3 shadow-md shadow-indigo-500/20 border border-indigo-400/30 transition-all">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="p-1 bg-white/20 rounded-lg text-xs shrink-0">✨</span>
+            <div class="min-w-0">
+              <h3 id="parsed-type-label" class="text-[10px] font-bold text-indigo-100">متوجه شدم: برنامه و جلسه</h3>
+              <p id="parsed-summary-title" class="text-xs font-extrabold mt-0.5 truncate">عنوان جلسه</p>
+            </div>
+          </div>
+          <button onclick="dismissConfirmation()" class="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 shrink-0 text-xs">
+            ✕
+          </button>
+        </div>
+
+        <div id="parsed-details-chips" class="flex flex-wrap gap-1.5 mt-2 text-[10px]">
+          <!-- چیپ‌های زمان، تاریخ، یادآوری یا مبلغ اینجا رندر می‌شوند -->
+        </div>
+
+        <div class="flex items-center gap-2 mt-2.5 pt-2 border-t border-white/15">
+          <button onclick="openEditParsedModal()" class="flex-1 py-1.5 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-bold transition">
+            ویرایش
+          </button>
+          <button id="confirm-ics-btn" onclick="downloadLatestEventICS()" class="flex-1 py-1.5 px-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-[11px] font-extrabold shadow-sm transition flex items-center justify-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span>تقویم گوشی</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- تب‌های جابه‌جایی بین برنامه‌ها، یادداشت‌ها و اسناد و مدارک + جستجو -->
+    <section class="shrink-0 space-y-2">
+      <div class="bg-slate-200/80 dark:bg-slate-900 p-1 rounded-2xl flex items-center gap-1">
+        <button id="tab-events" onclick="switchTab('events')" class="flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm min-w-0">
+          <span class="truncate">برنامه‌ها</span>
+          <span id="count-events" class="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 shrink-0">0</span>
+        </button>
+        <button id="tab-notes" onclick="switchTab('notes')" class="flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 text-slate-600 dark:text-slate-400 min-w-0">
+          <span class="truncate">یادداشت‌ها</span>
+          <span id="count-notes" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-300/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">0</span>
+        </button>
+        <button id="tab-docs" onclick="switchTab('docs')" class="flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 text-slate-600 dark:text-slate-400 min-w-0">
+          <span class="truncate">مدارک</span>
+          <span id="count-docs" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-300/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">0</span>
+        </button>
+      </div>
+
+      <!-- نوار جستجو و فیلتر -->
+      <div class="flex items-center gap-1.5">
+        <div class="relative flex-1 min-w-0">
+          <input
+            id="search-input"
+            type="text"
+            oninput="renderLists()"
+            placeholder="جستجو در عنوان، افراد، مبالغ یا مدارک..."
+            class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pr-8 pl-2.5 py-2 text-xs outline-none focus:border-indigo-500 transition"
+          />
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+
+        <!-- فیلتر دسته‌بندی یادداشت‌ها -->
+        <select id="note-category-filter" onchange="renderLists()" class="hidden shrink-0 max-w-[115px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2 text-[11px] font-medium outline-none focus:border-indigo-500">
+          <option value="all">همه دسته‌ها</option>
+          <option value="مالی / قرض">مالی / قرض</option>
+          <option value="خرید">خرید</option>
+          <option value="شخصی">شخصی</option>
+          <option value="عمومی">عمومی</option>
+        </select>
+
+        <!-- فیلتر دسته‌بندی اسناد و مدارک -->
+        <select id="doc-category-filter" onchange="renderLists()" class="hidden shrink-0 max-w-[125px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2 text-[11px] font-medium outline-none focus:border-indigo-500">
+          <option value="all">همه دسته‌ها</option>
+          <option value="کارت ملی و شناسنامه">کارت ملی و شناسنامه</option>
+          <option value="گذرنامه و ویزا">گذرنامه و ویزا</option>
+          <option value="گواهینامه و خودرو">گواهینامه و خودرو</option>
+          <option value="بیمه و سلامت">بیمه و سلامت</option>
+          <option value="کارت بانکی و مالی">کارت بانکی و مالی</option>
+          <option value="سایر مدارک">سایر مدارک</option>
+        </select>
+      </div>
+
+      <!-- دکمه افزودن مدرک جدید (فقط در تب مدارک نمایش داده می‌شود) -->
+      <div id="doc-add-toolbar" class="hidden">
+        <button
+          onclick="openDocumentModal()"
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.99]"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>افزودن سند یا مدرک جدید (عکس + اطلاعات)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ناحیه محتوای برنامه‌ها، یادداشت‌ها و اسناد و مدارک -->
+    <main class="flex-1 w-full">
+      <!-- لیست برنامه‌ها و جلسات -->
+      <div id="events-container" class="space-y-2.5 pb-2"></div>
+
+      <!-- لیست یادداشت‌ها و حساب‌کتاب‌ها -->
+      <div id="notes-container" class="hidden space-y-2.5 pb-2"></div>
+
+      <!-- لیست اسناد و مدارک -->
+      <div id="docs-container" class="hidden space-y-2.5 pb-2"></div>
+    </main>
+
+  </div>
+
+  <!-- دکمه میکروفون شناور (Floating Action Button) استاندارد موبایل -->
+  <div id="floating-mic-wrapper" class="flex flex-col items-center justify-center pointer-events-none">
+    <div class="relative flex items-center justify-center pointer-events-auto">
+      <button
+        id="mic-btn"
+        onclick="toggleVoiceRecognition()"
+        aria-label="ضبط صوتی"
+        class="relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 via-indigo-500 to-violet-500 text-white shadow-2xl shadow-indigo-600/40 ring-4 ring-white/80 dark:ring-slate-900/80 flex items-center justify-center transition-transform duration-200 active:scale-90 focus:outline-none"
+      >
+        <!-- آیکون میکروفون -->
+        <svg id="mic-icon" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8" />
+        </svg>
+        <!-- آیکون توقف هنگام ضبط -->
+        <svg id="stop-icon" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <rect x="6" y="6" width="12" height="12" rx="2.5" />
+        </svg>
+      </button>
+    </div>
+    <span id="mic-hint" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200/70 dark:border-slate-800 shadow-sm text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+      برای صحبت کردن لمس کنید
+    </span>
+  </div>
+
+  <!-- پیامک (Toast) اطلاع‌رسانی غیرمسدودکننده -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] hidden max-w-[90vw] w-max bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold px-4 py-3 rounded-2xl shadow-xl transition-all">
+  </div>
+
+  <!-- مودال افزودن / ویرایش سند و مدرک -->
+  <div id="doc-modal" class="fixed inset-0 z-[9990] hidden bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-4 sm:p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3 my-auto max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="doc-modal-title" class="text-base font-extrabold">افزودن سند یا مدرک جدید</h3>
+        <button onclick="closeModal('doc-modal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+      </div>
+
+      <input type="hidden" id="doc-edit-id" />
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">عنوان مدرک *</label>
+        <input
+          id="doc-title-input"
+          type="text"
+          placeholder="مثلاً: کارت ملی، گذرنامه، گواهینامه، کارت بیمه، شبا..."
+          class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">دسته‌بندی</label>
+          <select id="doc-category-input" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="کارت ملی و شناسنامه">کارت ملی و شناسنامه</option>
+            <option value="گذرنامه و ویزا">گذرنامه و ویزا</option>
+            <option value="گواهینامه و خودرو">گواهینامه و خودرو</option>
+            <option value="بیمه و سلامت">بیمه و سلامت</option>
+            <option value="کارت بانکی و مالی">کارت بانکی و مالی</option>
+            <option value="سایر مدارک">سایر مدارک</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">شماره مدرک / شناسه</label>
+          <input
+            id="doc-number-input"
+            type="text"
+            placeholder="مثلاً: کد ملی یا شماره سریال"
+            class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">تاریخ انقضا / اعتبار</label>
+          <input
+            id="doc-expiry-input"
+            type="text"
+            placeholder="مثلاً: ۱۴۰۶/۰۵ یا 2028-10"
+            class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">توضیحات / اطلاعات کلیدی</label>
+          <input
+            id="doc-notes-input"
+            type="text"
+            placeholder="مثلاً: شماره شبا، نام شعبه..."
+            class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+      </div>
+
+      <!-- آپلود تصویر روی مدرک و پشت مدرک با پیش‌نمایش آنی -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <!-- روی مدرک -->
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-2.5 text-center space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">تصویر روی مدرک</div>
+          <div id="doc-front-preview-box" class="hidden relative rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-900 h-20">
+            <img id="doc-front-preview-img" src="" alt="روی مدرک" class="w-full h-full object-cover" />
+            <button type="button" onclick="clearDocumentSideImage('front')" class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow">✕</button>
+          </div>
+          <label class="block py-1.5 px-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold cursor-pointer hover:bg-indigo-100 transition">
+            <span>انتخاب عکس جلو</span>
+            <input type="file" accept="image/*" capture="environment" onchange="handleDocumentImageUpload(event, 'front')" class="hidden" />
+          </label>
+        </div>
+
+        <!-- پشت مدرک -->
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-2.5 text-center space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">تصویر پشت مدرک</div>
+          <div id="doc-back-preview-box" class="hidden relative rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-900 h-20">
+            <img id="doc-back-preview-img" src="" alt="پشت مدرک" class="w-full h-full object-cover" />
+            <button type="button" onclick="clearDocumentSideImage('back')" class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow">✕</button>
+          </div>
+          <label class="block py-1.5 px-2 rounded-xl bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 text-[11px] font-bold cursor-pointer hover:bg-violet-100 transition">
+            <span>انتخاب عکس پشت</span>
+            <input type="file" accept="image/*" capture="environment" onchange="handleDocumentImageUpload(event, 'back')" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <p class="text-[10px] text-slate-400 leading-relaxed">
+        تصاویر به‌صورت بهینه‌شده و فشرده در حافظه مرورگر شما ذخیره می‌شوند و در نسخه پشتیبان JSON نیز قرار می‌گیرند.
+      </p>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeModal('doc-modal')" class="flex-1 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">انصراف</button>
+        <button onclick="saveDocumentItem()" class="flex-1 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-md">ذخیره مدرک</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال پیش‌نمایش و بزرگ‌نمایی تصویر مدرک (Lightbox) -->
+  <div id="doc-lightbox-modal" class="fixed inset-0 z-[9995] hidden bg-slate-950/90 backdrop-blur-md flex flex-col justify-between p-4">
+    <div class="flex items-center justify-between gap-2 text-white">
+      <div class="min-w-0">
+        <h4 id="lightbox-doc-title" class="text-sm font-extrabold truncate">عنوان مدرک</h4>
+        <p id="lightbox-doc-side" class="text-[11px] text-slate-300">نمای جلو</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="toggleLightboxZoom()" id="lightbox-zoom-btn" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">
+          بزرگ‌نمایی ۱.۸×
+        </button>
+        <button onclick="downloadLightboxImage()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+          دانلود عکس
+        </button>
+        <button onclick="closeModal('doc-lightbox-modal')" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 flex items-center justify-center overflow-auto my-3 rounded-2xl bg-black/40 p-2">
+      <img id="lightbox-image" src="" alt="پیش‌نمایش مدرک" class="max-w-full max-h-[70dvh] object-contain rounded-xl transition-transform duration-200 cursor-zoom-in" onclick="toggleLightboxZoom()" />
+    </div>
+
+    <div class="flex items-center justify-center gap-2 text-xs text-slate-300">
+      <span>برای بزرگ‌نمایی یا کوچک‌شدن روی تصویر ضربه بزنید</span>
+    </div>
+  </div>
+
+  <!-- مودال اشتراک‌گذاری سریع مدرک در تلگرام، واتساپ و سایر پیام‌رسان‌ها -->
+  <div id="doc-share-modal" class="fixed inset-0 z-[9992] hidden bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">اشتراک‌گذاری سند و مدرک</h3>
+        <button onclick="closeModal('doc-share-modal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+      </div>
+
+      <div id="share-doc-preview-card" class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-1 text-xs">
+        <!-- خلاصه مدرک اینجا قرار می‌گیرد -->
+      </div>
+
+      <!-- اشتراک‌گذاری بومی دستگاه همراه با فایل عکس (در صورت پشتیبانی مرورگر) -->
+      <button
+        id="native-share-btn"
+        onclick="shareDocumentNative()"
+        class="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 active:scale-[0.99]"
+      >
+        <span>📤 اشتراک‌گذاری مستقیم با فایل عکس (Share)</span>
+      </button>
+
+      <!-- دکمه‌های ارسال مستقیم تلگرام و واتساپ -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          onclick="shareDocumentToTelegram()"
+          class="py-2.5 px-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
+        >
+          <span>✈️ ارسال در تلگرام</span>
+        </button>
+        <button
+          onclick="shareDocumentToWhatsApp()"
+          class="py-2.5 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
+        >
+          <span>💬 ارسال در واتساپ</span>
+        </button>
+      </div>
+
+      <!-- کپی متن و دانلود عکس برای سایر پیام‌رسان‌ها (ایتا، روبیکا، بله و...) -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-200 dark:border-slate-800">
+        <button
+          onclick="copyShareDocumentText()"
+          class="py-2 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 active:scale-95 transition"
+        >
+          📋 کپی متن اطلاعات
+        </button>
+        <button
+          onclick="downloadShareDocumentImages()"
+          class="py-2 px-3 rounded-2xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-xs font-bold active:scale-95 transition"
+        >
+          🖼️ دانلود عکس مدرک
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال ویرایش برنامه یا یادداشت -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">ویرایش مورد ثبت‌شده</h3>
+        <button onclick="closeModal('edit-modal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-item-id" />
+      <input type="hidden" id="edit-item-type" />
+
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">عنوان / متن</label>
+        <input id="edit-title" type="text" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <!-- فیلدهای مخصوص برنامه/جلسه -->
+      <div id="edit-event-fields" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">تاریخ شمسی (جلالی)</label>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="edit-jalali-day" onchange="onJalaliEditPickerChange()" class="bg-slate-100 dark:bg-slate-800 rounded-2xl px-2.5 py-2.5 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            <select id="edit-jalali-month" onchange="populateJalaliDayOptions('edit-jalali-year', 'edit-jalali-month', 'edit-jalali-day'); onJalaliEditPickerChange()" class="bg-slate-100 dark:bg-slate-800 rounded-2xl px-2.5 py-2.5 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            <select id="edit-jalali-year" onchange="populateJalaliDayOptions('edit-jalali-year', 'edit-jalali-month', 'edit-jalali-day'); onJalaliEditPickerChange()" class="bg-slate-100 dark:bg-slate-800 rounded-2xl px-2.5 py-2.5 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div id="edit-jalali-holiday-banner" class="hidden mt-2 px-3 py-2 rounded-xl text-[11px] font-bold border"></div>
+          <input id="edit-date" type="hidden" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">ساعت</label>
+          <input id="edit-time" type="time" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">زمان یادآوری قبل از شروع</label>
+          <select id="edit-reminder" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="30">۳۰ دقیقه قبل</option>
+            <option value="60">۱ ساعت قبل</option>
+            <option value="120" selected>۲ ساعت قبل (پیش‌فرض)</option>
+            <option value="180">۳ ساعت قبل</option>
+            <option value="1440">۱ روز قبل</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- فیلدهای مخصوص یادداشت -->
+      <div id="edit-note-fields" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">دسته‌بندی</label>
+          <select id="edit-note-category" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3.5 py-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="مالی / قرض">مالی / قرض</option>
+            <option value="خرید">خرید</option>
+            <option value="شخصی">شخصی</option>
+            <option value="عمومی">عمومی</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">مبلغ (اختیاری)</label>
+            <input id="edit-note-amount" type="text" placeholder="مثلاً ۱۰ تومان" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">شخص مرتبط (اختیاری)</label>
+            <input id="edit-note-person" type="text" placeholder="مثلاً حسن" class="w-full bg-slate-100 dark:bg-slate-800 rounded-2xl px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('edit-modal')" class="flex-1 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">انصراف</button>
+        <button onclick="saveEditedItem()" class="flex-1 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold shadow-md">ذخیره تغییرات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال راهنمای افزودن به صفحه اصلی گوشی (PWA) -->
+  <div id="pwa-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">نصب برنامه روی صفحه اصلی گوشی</h3>
+        <button onclick="closeModal('pwa-modal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        برای اینکه این دستیار صوتی مثل یک اپلیکیشن مستقل روی گوشی شما قرار بگیرد و با یک لمس باز شود:
+      </p>
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-1">
+          <div class="font-bold text-indigo-600 dark:text-indigo-400">در گوشی‌های اندروید (مرورگر Chrome):</div>
+          <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+            ۱. دکمه سه‌نقطه (⋮) بالای مرورگر را بزنید.<br>
+            ۲. گزینه <b>«افزودن به صفحه اصلی» (Add to Home screen)</b> را انتخاب کنید.
+          </p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 space-y-1">
+          <div class="font-bold text-indigo-600 dark:text-indigo-400">در گوشی‌های آیفون (مرورگر Safari):</div>
+          <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+            ۱. دکمه اشتراک‌گذاری (Share) پایین صفحه را بزنید.<br>
+            ۲. گزینه <b>«Add to Home Screen»</b> را انتخاب کنید.
+          </p>
+        </div>
+      </div>
+      <button onclick="closeModal('pwa-modal')" class="w-full py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold">متوجه شدم</button>
+    </div>
+  </div>
+
+  <!-- مودال تنظیمات و پشتیبان‌گیری -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">تنظیمات و موتور تشخیص صدا</h3>
+        <button onclick="closeModal('settings-modal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+      </div>
+
+      <!-- تنظیم کلید اختیاری Gemini API برای دقت فوق‌العاده صدا و درک متن -->
+      <div class="p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">✨ کلید Gemini API (اختیاری - دقت فوق‌بالا)</label>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold">پیشنهادی برای محاوره</span>
+        </div>
+        <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+          بدون این کلید، موتور اصلاح محاوره فارسی داخلی با دقت بالا کار می‌کند. اگر کلید رایگان Google Gemini API را وارد کنید، صدای شما مستقیماً با هوش مصنوعی Gemini Audio پردازش می‌شود.
+        </p>
+        <input
+          id="gemini-api-key-input"
+          type="password"
+          dir="ltr"
+          placeholder="AIzaSy..."
+          onchange="saveSettings()"
+          class="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <label class="flex items-center gap-2 pt-1 cursor-pointer">
+          <input id="use-gemini-audio-toggle" type="checkbox" onchange="saveSettings()" class="w-4 h-4 accent-indigo-600 rounded" />
+          <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">تبدیل مستقیم صدا با Gemini (به جای تشخیص گفتار مرورگر)</span>
+        </label>
+      </div>
+
+      <!-- تنظیم ساخت خودکار فایل تقویم -->
+      <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
+        <div class="pr-1">
+          <div class="text-xs font-bold">خروجی خودکار تقویم گوشی (.ics)</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">بلافاصله پس از ثبت صوتی جلسه، فایل تقویم آماده شود</div>
+        </div>
+        <input id="auto-ics-toggle" type="checkbox" onchange="saveSettings()" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer" />
+      </div>
+
+      <!-- زمان پیش‌فرض یادآوری -->
+      <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
+        <label class="block text-xs font-bold mb-1.5">زمان یادآوری پیش‌فرض قبل از جلسات</label>
+        <select id="default-reminder-select" onchange="saveSettings()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium outline-none">
+          <option value="30">۳۰ دقیقه قبل</option>
+          <option value="60">۱ ساعت قبل</option>
+          <option value="120" selected>۲ ساعت قبل</option>
+          <option value="180">۳ ساعت قبل</option>
+          <option value="1440">۱ روز قبل</option>
+        </select>
+      </div>
+
+      <!-- تست صدای آلارم -->
+      <button onclick="playReminderChime()" class="w-full py-2.5 rounded-2xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-2">
+        <span>🔔 تست صدای زنگ یادآور</span>
+      </button>
+
+      <!-- پشتیبان‌گیری JSON -->
+      <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-bold">
+          دانلود نسخه پشتیبان
+        </button>
+        <label class="py-2.5 px-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-xs font-bold text-center cursor-pointer">
+          بازیابی فایل پشتیبان
+          <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * ۱. موتور تبدیل دقیق تاریخ میلادی به شمسی (جلالی) و بالعکس (کاملاً آفلاین)
+     *************************************************************************/
+    const JALALI_MONTHS = [
+      'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+      'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+    ];
+    const PERSIAN_WEEKDAYS = [
+      'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'
+    ];
+
+    function gregorianToJalali(gy, gm, gd) {
+      const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+      let gy2 = (gm > 2) ? (gy + 1) : gy;
+      let days = 355666 + (365 * gy) + ~~((gy2 + 3) / 4) - ~~((gy2 + 99) / 100) + ~~((gy2 + 399) / 400) + gd + g_d_m[gm - 1];
+      let jy = -1595 + (33 * ~~(days / 12053));
+      days %= 12053;
+      jy += 4 * ~~(days / 1461);
+      days %= 1461;
+      if (days > 365) {
+        jy += ~~((days - 1) / 365);
+        days = (days - 1) % 365;
+      }
+      let jm = (days < 186) ? 1 + ~~(days / 31) : 7 + ~~((days - 186) / 30);
+      let jd = 1 + ((days < 186) ? (days % 31) : ((days - 186) % 30));
+      return { jy, jm, jd };
+    }
+
+    function jalaliToGregorian(jy, jm, jd) {
+      jy += 1595;
+      let days = -355668 + (365 * jy) + (~~(jy / 33) * 8) + ~~(((jy % 33) + 3) / 4) + jd + ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+      let gy = 400 * ~~(days / 146097);
+      days %= 146097;
+      if (days > 36524) {
+        gy += 100 * ~~(--days / 36524);
+        days %= 36524;
+        if (days >= 365) days++;
+      }
+      gy += 4 * ~~(days / 1461);
+      days %= 1461;
+      if (days > 365) {
+        gy += ~~((days - 1) / 365);
+        days = (days - 1) % 365;
+      }
+      let gd = days + 1;
+      const sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      let gm;
+      for (gm = 0; gm < 13 && gd > sal_a[gm]; gm++) gd -= sal_a[gm];
+      return { gy, gm, gd };
+    }
+
+    function isJalaliLeapYear(jy) {
+      const mod = ((jy % 33) + 33) % 33;
+      return [1, 5, 9, 13, 17, 22, 26, 30].includes(mod);
+    }
+
+    function getJalaliMonthDays(jy, jm) {
+      if (jm >= 1 && jm <= 6) return 31;
+      if (jm >= 7 && jm <= 11) return 30;
+      if (jm === 12) return isJalaliLeapYear(jy) ? 30 : 29;
+      return 30;
+    }
+
+    function jalaliToDateObj(jy, jm, jd) {
+      const g = jalaliToGregorian(jy, jm, jd);
+      return new Date(g.gy, g.gm - 1, g.gd);
+    }
+
+    function formatJalaliNumeric(jy, jm, jd) {
+      return `${toPersianDigits(jy)}/${toPersianDigits(String(jm).padStart(2, '0'))}/${toPersianDigits(String(jd).padStart(2, '0'))}`;
+    }
+
+    const FIXED_JALALI_HOLIDAYS = {
+      '1-1': 'جشن نوروز (تعطیل رسمی)',
+      '1-2': 'عید نوروز (تعطیل رسمی)',
+      '1-3': 'عید نوروز (تعطیل رسمی)',
+      '1-4': 'عید نوروز (تعطیل رسمی)',
+      '1-12': 'روز جمهوری اسلامی ایران (تعطیل رسمی)',
+      '1-13': 'روز طبیعت / سیزده‌به‌در (تعطیل رسمی)',
+      '3-14': 'رحلت امام خمینی (تعطیل رسمی)',
+      '3-15': 'قیام ۱۵ خرداد (تعطیل رسمی)',
+      '11-22': 'پیروزی انقلاب اسلامی (تعطیل رسمی)',
+      '12-29': 'روز ملی شدن صنعت نفت (تعطیل رسمی)'
+    };
+
+    function evaluateJalaliHoliday(dateOrISO) {
+      let dateObj = null;
+      if (dateOrISO instanceof Date) {
+        dateObj = new Date(dateOrISO.getFullYear(), dateOrISO.getMonth(), dateOrISO.getDate());
+      } else if (typeof dateOrISO === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOrISO)) {
+        const [y, m, d] = dateOrISO.split('-').map(Number);
+        dateObj = new Date(y, m - 1, d);
+      } else {
+        dateObj = new Date();
+      }
+
+      const iso = formatISODate(dateObj);
+      const { jy, jm, jd } = gregorianToJalali(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+      const isFriday = dateObj.getDay() === 5;
+      const fixedTitle = FIXED_JALALI_HOLIDAYS[`${jm}-${jd}`] || '';
+      const isCustomHoliday = Array.isArray(state.customHolidays) && state.customHolidays.includes(iso);
+
+      const reasons = [];
+      if (isFriday) reasons.push('جمعه');
+      if (fixedTitle) reasons.push(fixedTitle);
+      if (isCustomHoliday) reasons.push('تعطیل علامت‌گذاری‌شده توسط شما');
+
+      return {
+        iso,
+        jy,
+        jm,
+        jd,
+        jalaliFull: formatJalaliNumeric(jy, jm, jd),
+        jalaliLong: formatJalaliFull(dateObj),
+        isHoliday: reasons.length > 0,
+        isFriday,
+        isFixedHoliday: Boolean(fixedTitle),
+        isCustomHoliday,
+        reasons,
+        label: reasons.length > 0 ? `روز تعطیل (${reasons.join(' • ')})` : ''
+      };
+    }
+
+    function toggleCustomHoliday(isoDate) {
+      if (!Array.isArray(state.customHolidays)) state.customHolidays = [];
+      const idx = state.customHolidays.indexOf(isoDate);
+      if (idx >= 0) {
+        state.customHolidays.splice(idx, 1);
+        showToast('علامت تعطیلی دستی این روز برداشته شد');
+      } else {
+        state.customHolidays.push(isoDate);
+        showToast('این روز به عنوان روز تعطیل علامت‌گذاری شد 🔴');
+      }
+      persistState();
+      renderJalaliCalendar();
+      renderLists();
+      if (state.latestParsedItem) showConfirmationCard(state.latestParsedItem);
+    }
+
+    function toPersianDigits(str) {
+      const persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+      return String(str).replace(/\d/g, x => persianDigits[x]);
+    }
+
+    function toEnglishDigits(str) {
+      return String(str)
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    }
+
+    function formatJalaliFull(dateObj) {
+      const { jy, jm, jd } = gregorianToJalali(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+      const weekday = PERSIAN_WEEKDAYS[dateObj.getDay()];
+      return `${weekday}، ${toPersianDigits(jd)} ${JALALI_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
+    }
+
+    function formatJalaliShort(dateObj) {
+      const { jd, jm } = gregorianToJalali(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+      const weekday = PERSIAN_WEEKDAYS[dateObj.getDay()];
+      return `${weekday} ${toPersianDigits(jd)} ${JALALI_MONTHS[jm - 1]}`;
+    }
+
+    function formatISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    /*************************************************************************
+     * ۲. وضعیت برنامه (State) و ذخیره‌سازی محلی (LocalStorage)
+     *************************************************************************/
+    let state = {
+      events: [],
+      notes: [],
+      documents: [],
+      customHolidays: [],
+      calendarView: (() => {
+        const j = gregorianToJalali(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
+        return { jy: j.jy, jm: j.jm, selectedISO: formatISODate(new Date()) };
+      })(),
+      activeTab: 'events',
+      latestParsedItem: null,
+      lastCreatedId: null,
+      settings: {
+        autoICS: false,
+        defaultReminderMinutes: 120,
+        darkMode: false,
+        geminiApiKey: '',
+        useGeminiAudio: true
+      }
+    };
+
+    function loadState() {
+      try {
+        const savedEvents = localStorage.getItem('vp_events_v1');
+        const savedNotes = localStorage.getItem('vp_notes_v1');
+        const savedDocs = localStorage.getItem('vp_documents_v1');
+        const savedHolidays = localStorage.getItem('vp_custom_holidays_v1');
+        const savedSettings = localStorage.getItem('vp_settings_v1');
+
+        if (savedEvents) state.events = JSON.parse(savedEvents);
+        if (savedNotes) state.notes = JSON.parse(savedNotes);
+        if (savedDocs) state.documents = JSON.parse(savedDocs);
+        if (savedHolidays) state.customHolidays = JSON.parse(savedHolidays);
+        if (savedSettings) state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+      } catch (e) {
+        console.error('خطا در خواندن حافظه محلی:', e);
+      }
+
+      if (state.settings.darkMode) {
+        document.documentElement.classList.add('dark');
+      }
+      document.getElementById('auto-ics-toggle').checked = state.settings.autoICS;
+      document.getElementById('default-reminder-select').value = String(state.settings.defaultReminderMinutes);
+      document.getElementById('gemini-api-key-input').value = state.settings.geminiApiKey || '';
+      document.getElementById('use-gemini-audio-toggle').checked = state.settings.useGeminiAudio !== false;
+      updateEngineBadge();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem('vp_events_v1', JSON.stringify(state.events));
+        localStorage.setItem('vp_notes_v1', JSON.stringify(state.notes));
+        localStorage.setItem('vp_documents_v1', JSON.stringify(state.documents));
+        localStorage.setItem('vp_custom_holidays_v1', JSON.stringify(state.customHolidays || []));
+        localStorage.setItem('vp_settings_v1', JSON.stringify(state.settings));
+      } catch (e) {
+        showToast('فضای حافظه مرورگر پر است؛ حجم تصاویر مدارک را کاهش دهید');
+      }
+    }
+
+    function saveSettings() {
+      state.settings.autoICS = document.getElementById('auto-ics-toggle').checked;
+      state.settings.defaultReminderMinutes = parseInt(document.getElementById('default-reminder-select').value, 10) || 120;
+      state.settings.geminiApiKey = document.getElementById('gemini-api-key-input').value.trim();
+      state.settings.useGeminiAudio = document.getElementById('use-gemini-audio-toggle').checked;
+      persistState();
+      updateEngineBadge();
+      showToast('تنظیمات ذخیره شد ✓');
+    }
+
+    function updateEngineBadge() {
+      const dot = document.getElementById('engine-badge-dot');
+      const txt = document.getElementById('engine-badge-text');
+      if (state.settings.useGeminiAudio !== false && Date.now() >= geminiQuotaCooldownUntil) {
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500 animate-pulse';
+        txt.textContent = 'موتور صوتی Gemini';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = 'تشخیص صوت مرورگر';
+      }
+    }
+
+    /*************************************************************************
+     * ۳. موتور پس‌پردازش و اصلاح خطاهای تشخیص صوت محاوره‌ای فارسی
+     *************************************************************************/
+    function normalizePersianCharacters(str) {
+      return String(str)
+        .replace(/ي/g, 'ی')
+        .replace(/ك/g, 'ک')
+        .replace(/ة/g, 'ه')
+        .replace(/ۀ/g, 'ه')
+        .replace(/ؤ/g, 'و')
+        .replace(/إ|أ|آ/g, (m) => (m === 'آ' ? 'آ' : 'ا'))
+        .replace(/[\u200c\u200b\u00a0]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    const PERSIAN_ASR_WORD_FIXES = {
+      'خلسه': 'جلسه',
+      'جرسه': 'جلسه',
+      'چلسه': 'جلسه',
+      'قرس': 'قرض',
+      'غرض': 'قرض',
+      'تمن': 'تومان',
+      'ملیون': 'میلیون',
+      'ملیونی': 'میلیون',
+      'فرداساعت': 'فردا ساعت',
+      'امروزساعت': 'امروز ساعت',
+      'ساده': 'ساعت',
+      'ساط': 'ساعت',
+      'فرداشب': 'فردا شب',
+      'فرداصبح': 'فردا صبح',
+      'فرداعصر': 'فردا عصر',
+      'امروزصبح': 'امروز صبح',
+      'امروزعصر': 'امروز عصر',
+      'امروزشب': 'امروز شب'
+    };
+
+    function levenshteinDistance(a, b) {
+      const m = a.length;
+      const n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return dp[m][n];
+    }
+
+    const PERSIAN_CANONICAL_VOCAB = [
+      'جلسه', 'قرار', 'ملاقات', 'دندانپزشکی', 'یادآوری', 'ساعت', 'دقیقه',
+      'امروز', 'فردا', 'پس‌فردا', 'شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه',
+      'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'فروردین', 'اردیبهشت', 'خرداد',
+      'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
+      'تومان', 'تومن', 'میلیون', 'هزار', 'قرض', 'دادم', 'گرفتم', 'بدهکارم',
+      'طلبکارم', 'خرید', 'دکتر', 'ویزیت', 'کلاس', 'تماس', 'پرداخت', 'واریز',
+      'حساب', 'صبح', 'عصر', 'شب', 'ظهر', 'نیم', 'ربع', 'هفته', 'دیروز', 'امشب'
+    ];
+
+    function fuzzyCorrectPersianTokens(text) {
+      const tokens = text.split(/\s+/);
+      const jalaliMonthSet = new Set(JALALI_MONTHS);
+
+      return tokens.map((tok, idx) => {
+        if (!tok || /^[\d۰-۹:]+$/.test(tok) || tok.length < 4) return tok;
+        if (PERSIAN_ASR_WORD_FIXES[tok]) return PERSIAN_ASR_WORD_FIXES[tok];
+
+        const prevTok = idx > 0 ? tokens[idx - 1] : '';
+        const nextTok = idx < tokens.length - 1 ? tokens[idx + 1] : '';
+        if (
+          jalaliMonthSet.has(tok) ||
+          jalaliMonthSet.has(nextTok) ||
+          /^(ساعت|روز|هفته|ماه|سال|امروز|فردا|دیروز|صبح|عصر|شب|ظهر)$/.test(prevTok) ||
+          /^(ساعت|روز|هفته|ماه|سال|صبح|عصر|شب|ظهر)$/.test(nextTok)
+        ) {
+          return tok;
+        }
+
+        const maxAllowedDist = tok.length >= 8 ? 2 : (tok.length >= 5 ? 1 : 0);
+        if (maxAllowedDist === 0) return tok;
+
+        let bestWord = null;
+        let bestDist = maxAllowedDist + 1;
+        for (const cand of PERSIAN_CANONICAL_VOCAB) {
+          if (cand === 'نیم' || cand === 'دی' || cand === 'تیر' || cand === 'مهر') continue;
+          if (Math.abs(cand.length - tok.length) > maxAllowedDist) continue;
+          const dist = levenshteinDistance(tok, cand);
+          if (dist > 0 && dist <= maxAllowedDist && dist < bestDist) {
+            bestDist = dist;
+            bestWord = cand;
+          }
+        }
+        return bestWord || tok;
+      }).join(' ');
+    }
+
+    function fixPersianASRConfusions(rawText) {
+      let t = normalizePersianCharacters(rawText);
+      t = t.replace(/(^|\s)([۰-۹])\s+([۰-۹])(?=\s+(?:تومن|تومان|میلیون|هزار|دقیقه))/g, '$1$2$3');
+
+      const exactTokenMap = Object.entries(PERSIAN_ASR_WORD_FIXES);
+      for (const [wrongWord, rightWord] of exactTokenMap) {
+        const regex = new RegExp(`(^|\\s)${wrongWord}(?=\\s|$)`, 'g');
+        t = t.replace(regex, `$1${rightWord}`);
+      }
+
+      const contextualReplacements = [
+        [/\bساده\s*(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|\d{1,2})\b/g, 'ساعت $1'],
+        [/\bساط\s*(\d{1,2}|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)\b/g, 'ساعت $1'],
+        [/\bساعت\s*ده\b/g, 'ساعت ۱۰'],
+        [/\bساعت\s*نه\b/g, 'ساعت ۹'],
+        [/\bساعت\s*سه\b/g, 'ساعت ۳'],
+        [/\bساعت\s*دو\b/g, 'ساعت ۲'],
+        [/\bساعت\s*یک\b/g, 'ساعت ۱'],
+        [/\bیه\s*ربع\b/g, '۱۵ دقیقه'],
+        [/\bیک\s*ربع\b/g, '۱۵ دقیقه'],
+        [/\bنیم\s*ساعت\b/g, '۳۰ دقیقه'],
+        [/\bبعد\s*از\s*ظهر\b/g, 'بعدازظهر'],
+        [/\bبعدظهر\b/g, 'بعدازظهر'],
+        [/\bپس\s*فردا\b/g, 'پس‌فردا'],
+        [/\bپنج\s*شنبه\b/g, 'پنج‌شنبه'],
+        [/\bسه\s*شنبه\b/g, 'سه‌شنبه'],
+        [/\bچهار\s*شنبه\b/g, 'چهارشنبه'],
+        [/\bدو\s*شنبه\b/g, 'دوشنبه'],
+        [/\bیک\s*شنبه\b/g, 'یکشنبه'],
+        [/\b(قرس|غرض)\s*(دادم|گرفتم|میخوام|بدم|بگیرم)\b/g, 'قرض $2'],
+        [/\b(به|از)\s+([آ-ی]{2,15})\s+(قرس|غرض)\b/g, '$1 $2 قرض'],
+        [/\bتمن\b/g, 'تومان'],
+        [/\bپونصد\b/g, '۵۰۰'],
+        [/\bپانصد\b/g, '۵۰۰'],
+        [/\bدویست\b/g, '۲۰۰'],
+        [/\bسیصد\b/g, '۳۰۰'],
+        [/\bچهارصد\b/g, '۴۰۰'],
+        [/\bششصد\b/g, '۶۰۰'],
+        [/\bهفتصد\b/g, '۷۰۰'],
+        [/\bهشتصد\b/g, '۸۰۰'],
+        [/\bنهصد\b/g, '۹۰۰'],
+        [/\bخلسه\b/g, 'جلسه'],
+        [/\bجرسه\b/g, 'جلسه'],
+        [/\bچلسه\b/g, 'جلسه'],
+        [/\bدندون\s*پزشکی\b/g, 'دندانپزشکی'],
+        [/\bدندونپزشک(ی)?\b/g, 'دندانپزشکی$1'],
+        [/\bحساب\s*کتاب\b/g, 'حساب‌کتاب'],
+        [/\bیاد\s*آوری\b/g, 'یادآوری']
+      ];
+
+      for (const [pattern, replacement] of contextualReplacements) {
+        t = t.replace(pattern, replacement);
+      }
+
+      t = fuzzyCorrectPersianTokens(t);
+      return t.replace(/\s+/g, ' ').trim();
+    }
+
+    const PERSIAN_FUNCTION_WORDS = new Set([
+      'با', 'به', 'از', 'در', 'تا', 'برای', 'که', 'و', 'را', 'هم', 'همه',
+      'این', 'آن', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده',
+      'من', 'تو', 'او', 'ما', 'شما', 'آنها', 'امروز', 'فردا', 'پس‌فردا', 'دیروز',
+      'امشب', 'صبح', 'عصر', 'شب', 'ظهر', 'ساعت', 'دقیقه', 'روز', 'هفته', 'ماه',
+      'سال', 'دادم', 'گرفتم', 'بدم', 'بگیرم', 'برم', 'بیام', 'است', 'هست', 'بود',
+      'می‌خواهم', 'می‌خوام', 'می‌شود', 'می‌شه', 'دارم', 'ندارم', 'قرض', 'تومن', 'تومان',
+      'میلیون', 'هزار', 'جلسه', 'قرار', 'ملاقات', 'دکتر', 'دندانپزشکی', 'خرید', 'یادآوری'
+    ]);
+
+    function assessPersianSemanticMeaning(text) {
+      const cleaned = normalizePersianCharacters(text || '');
+      const reasons = [];
+      let score = 0;
+
+      if (!cleaned || cleaned.length < 2) {
+        return { isMeaningful: false, score: -10, reasons: ['متن خیلی کوتاه است'] };
+      }
+
+      const tokens = cleaned.split(/\s+/).filter(Boolean);
+      const persianTokens = tokens.filter(t => /^[\u0600-\u06FF]+$/.test(t));
+      const numberTokens = tokens.filter(t => /^[\d۰-۹]+([./:][\d۰-۹]+)?$/.test(t));
+
+      const persianRatio = persianTokens.length / Math.max(1, tokens.length);
+      if (persianRatio >= 0.75) {
+        score += 3;
+      } else if (persianRatio >= 0.5) {
+        score += 1;
+      } else {
+        score -= 3.5;
+        reasons.push('ترکیب غیرفارسی یا نامفهوم');
+      }
+
+      let strangeWordCount = 0;
+      let validMeaningfulWordCount = 0;
+
+      for (const word of persianTokens) {
+        const hasRepeatedTriple = /(.)\1\1/.test(word);
+        const hasVowel = /[اآاویوه‌]/.test(word);
+        const hasLongConsonantCluster = /[^\sاآاویوه‌]{4,}/.test(word);
+        const isKnownVocab =
+          PERSIAN_FUNCTION_WORDS.has(word) ||
+          PERSIAN_CANONICAL_VOCAB.includes(word) ||
+          Boolean(PERSIAN_ASR_WORD_FIXES[word]);
+
+        if (isKnownVocab) {
+          score += 2.2;
+          validMeaningfulWordCount++;
+          continue;
+        }
+
+        if (hasRepeatedTriple || hasLongConsonantCluster || (word.length >= 4 && !hasVowel)) {
+          strangeWordCount++;
+          score -= 2.8;
+        } else if (word.length >= 2) {
+          score += 1.1;
+          validMeaningfulWordCount++;
+        } else if (word.length === 1 && !['و', 'ا'].includes(word)) {
+          score -= 1.2;
+          strangeWordCount++;
+        }
+      }
+
+      if (strangeWordCount > 0) {
+        reasons.push(`${toPersianDigits(strangeWordCount)} کلمه نامأنوس یا مشکوک`);
+      }
+
+      const hasTemporalOrAction =
+        /(جلسه|قرار|ملاقات|دکتر|دندانپزشکی|کلاس|تماس|یادآوری|فردا|امروز|پس‌فردا|شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنج‌شنبه|جمعه|ساعت|صبح|عصر|شب|قرض|دادم|گرفتم|خرید|می‌خواهم|می‌خوام|برم|بدم|بگیرم|پرداخت|واریز|بدهکار|طلبکار)/.test(cleaned);
+      const hasNumber = numberTokens.length > 0 || /(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|بیست|سی|صد|هزار|میلیون|تومن|تومان)/.test(cleaned);
+
+      if (hasTemporalOrAction || hasNumber) {
+        score += 2.5;
+      }
+
+      if (tokens.length === 1 && !hasTemporalOrAction && !hasNumber && validMeaningfulWordCount === 0) {
+        score -= 2.5;
+        reasons.push('تک‌کلمه نامشخص');
+      }
+
+      const isMeaningful =
+        score >= 1.5 &&
+        strangeWordCount < Math.max(2, Math.ceil(persianTokens.length * 0.5)) &&
+        (validMeaningfulWordCount >= 1 || hasNumber);
+
+      if (!isMeaningful && reasons.length === 0) {
+        reasons.push('جمله از نظر معنایی نامفهوم است');
+      }
+
+      return { isMeaningful, score, reasons };
+    }
+
+    function parsePersianNumberWords(text) {
+      let t = toEnglishDigits(text);
+      const wordMap = {
+        'یک': 1, 'یه': 1, 'اول': 1,
+        'دو': 2, 'دوم': 2,
+        'سه': 3, 'سوم': 3,
+        'چهار': 4, 'چهارم': 4,
+        'پنج': 5, 'پنجم': 5,
+        'شش': 6, 'ششم': 6,
+        'هفت': 7, 'هفتم': 7,
+        'هشت': 8, 'هشتم': 8,
+        'نه': 9, 'نهم': 9,
+        'ده': 10, 'دهم': 10,
+        'یازده': 11, 'یازدهم': 11,
+        'دوازده': 12, 'دوازدهم': 12,
+        'سیزده': 13, 'سیزدهم': 13,
+        'چهارده': 14, 'چهاردهم': 14,
+        'پانزده': 15, 'پانزدهم': 15,
+        'شانزده': 16, 'شانزدهم': 16,
+        'هفده': 17, 'هفدهم': 17,
+        'هجده': 18, 'هجدهم': 18,
+        'نوزده': 19, 'نوزدهم': 19,
+        'بیست': 20, 'بیستم': 20,
+        'بیست و یک': 21, 'بیست و یکم': 21,
+        'بیست و دو': 22, 'بیست و دوم': 22,
+        'بیست و سه': 23, 'بیست و سوم': 23,
+        'بیست و چهار': 24, 'بیست و چهارم': 24,
+        'بیست و پنج': 25, 'بیست و پنجم': 25,
+        'بیست و شش': 26, 'بیست و ششم': 26,
+        'بیست و هفت': 27, 'بیست و هفتم': 27,
+        'بیست و هشت': 28, 'بیست و هشتم': 28,
+        'بیست و نه': 29, 'بیست و نهم': 29,
+        'سی': 30, 'سی ام': 30,
+        'سی و یک': 31, 'سی و یکم': 31,
+        'چهل': 40, 'پنجاه': 50, 'شصت': 60, 'هفتاد': 70, 'هشتاد': 80, 'نود': 90, 'صد': 100
+      };
+      const sortedKeys = Object.keys(wordMap).sort((a, b) => b.length - a.length);
+      for (const key of sortedKeys) {
+        const regex = new RegExp(`(^|\\s)${key}(?=\\s|$)`, 'g');
+        t = t.replace(regex, `$1${wordMap[key]}`);
+      }
+      return t;
+    }
+
+    function extractDateAndTimeFromPersian(rawInput, referenceDate = new Date()) {
+      const exactText = String(rawInput || '').replace(/\s+/g, ' ').trim();
+      const baseNormalized = parsePersianNumberWords(fixPersianASRConfusions(exactText));
+      const now = new Date(referenceDate.getTime());
+      let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let hasDate = false;
+      let dateSource = '';
+
+      let hour = 9;
+      let minute = 0;
+      let hasTime = false;
+      let timeSource = '';
+
+      if (/(پس\s*فردا|پس‌فردا)/.test(baseNormalized)) {
+        targetDate.setDate(now.getDate() + 2);
+        hasDate = true;
+        dateSource = 'پس‌فردا';
+      } else if (/فردا/.test(baseNormalized)) {
+        targetDate.setDate(now.getDate() + 1);
+        hasDate = true;
+        dateSource = 'فردا';
+      } else if (/(دیروز)/.test(baseNormalized)) {
+        targetDate.setDate(now.getDate() - 1);
+        hasDate = true;
+        dateSource = 'دیروز';
+      } else if (/(امروز|امشب)/.test(baseNormalized)) {
+        hasDate = true;
+        dateSource = /امشب/.test(baseNormalized) ? 'امشب' : 'امروز';
+      }
+
+      const weekdaysMap = [
+        { names: ['یکشنبه', 'یک شنبه'], jsDay: 0 },
+        { names: ['دوشنبه', 'دو شنبه'], jsDay: 1 },
+        { names: ['سه‌شنبه', 'سه شنبه'], jsDay: 2 },
+        { names: ['چهارشنبه', 'چهار شنبه'], jsDay: 3 },
+        { names: ['پنج‌شنبه', 'پنجشنبه', 'پنج شنبه'], jsDay: 4 },
+        { names: ['جمعه'], jsDay: 5 },
+        { names: ['شنبه'], jsDay: 6 }
+      ];
+
+      if (!hasDate) {
+        for (const wd of weekdaysMap) {
+          for (const name of wd.names) {
+            const wdRegex = new RegExp(`(?:روز\\s*)?${name}(?:\\s*آینده|\\s*هفته\\s*(?:بعد|دیگه|آینده))?`);
+            if (wdRegex.test(baseNormalized)) {
+              const currentJsDay = now.getDay();
+              let diff = wd.jsDay - currentJsDay;
+              if (diff <= 0) diff += 7;
+              if (/هفته\s*(?:بعد|دیگه|آینده)/.test(baseNormalized) && diff < 7) diff += 7;
+              targetDate.setDate(now.getDate() + diff);
+              hasDate = true;
+              dateSource = name;
+              break;
+            }
+          }
+          if (hasDate) break;
+        }
+      }
+
+      const monthPattern = JALALI_MONTHS.join('|');
+      const jalaliDateRegex = new RegExp(`(?:^|\\s)(\\d{1,2})\\s*(?:ام|م)?\\s*(${monthPattern})(?:\\s*ماه)?(?=\\s|$)`);
+      const jMatch = baseNormalized.match(jalaliDateRegex);
+      if (jMatch) {
+        const jd = Math.min(31, Math.max(1, parseInt(jMatch[1], 10)));
+        const jm = JALALI_MONTHS.indexOf(jMatch[2]) + 1;
+        const currentJalali = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        let jy = currentJalali.jy;
+        if (jm < currentJalali.jm || (jm === currentJalali.jm && jd < currentJalali.jd)) {
+          jy += 1;
+        }
+        const greg = jalaliToGregorian(jy, jm, jd);
+        targetDate = new Date(greg.gy, greg.gm - 1, greg.gd);
+        hasDate = true;
+        dateSource = `${toPersianDigits(jd)} ${jMatch[2]}`;
+      }
+
+      const isEvening = /(بعدازظهر|بعد\s*از\s*ظهر|عصر|شب|امشب)/.test(baseNormalized);
+      const isMorning = /(صبح|بامداد|کله\s*سحر)/.test(baseNormalized);
+
+      const quarterToMatch = baseNormalized.match(/(?:ساعت\s*)?(\d{1,2})\s*دقیقه\s*به\s*(\d{1,2})/);
+      const colonTimeMatch = baseNormalized.match(/(?:ساعت\s*)?(\d{1,2})\s*[:：]\s*(\d{1,2})/);
+      const spokenTimeMatch = baseNormalized.match(/(?:ساعت|راس|حوالی|حدود)\s*(\d{1,2})(?:\s*و\s*(نیم|ربع|\d{1,2}(?:\s*دقیقه)?))?/);
+      const periodTimeMatch = baseNormalized.match(/(?:^|\s)(\d{1,2})(?:\s*و\s*(نیم|ربع|\d{1,2}))?\s*(صبح|بعدازظهر|بعد\s*از\s*ظهر|عصر|شب)/);
+
+      const afterJalaliNumberMatch = (!hasTime && jMatch)
+        ? baseNormalized.slice(jMatch.index + jMatch[0].length).match(/^\s*(?:ساعت\s*)?(\d{1,2})(?:\s*و\s*(نیم|ربع|\d{1,2}))?(?:\s*(صبح|عصر|شب|بعدازظهر))?(?=\s|$)/)
+        : null;
+
+      const looseHalfQuarterMatch = !hasTime
+        ? baseNormalized.match(/(?:^|\s)(\d{1,2})\s*و\s*(نیم|ربع)(?=\s|$)/)
+        : null;
+
+      if (quarterToMatch) {
+        const minsBefore = parseInt(quarterToMatch[1], 10);
+        const nextHr = parseInt(quarterToMatch[2], 10);
+        hour = nextHr === 1 ? 12 : nextHr - 1;
+        minute = Math.max(0, 60 - minsBefore);
+        hasTime = true;
+      } else if (colonTimeMatch) {
+        hour = parseInt(colonTimeMatch[1], 10);
+        minute = parseInt(colonTimeMatch[2], 10);
+        hasTime = true;
+      } else if (spokenTimeMatch) {
+        hour = parseInt(spokenTimeMatch[1], 10);
+        if (spokenTimeMatch[2]) {
+          if (spokenTimeMatch[2] === 'نیم') minute = 30;
+          else if (spokenTimeMatch[2] === 'ربع') minute = 15;
+          else minute = parseInt(spokenTimeMatch[2], 10) || 0;
+        }
+        hasTime = true;
+      } else if (periodTimeMatch) {
+        hour = parseInt(periodTimeMatch[1], 10);
+        if (periodTimeMatch[2]) {
+          if (periodTimeMatch[2] === 'نیم') minute = 30;
+          else if (periodTimeMatch[2] === 'ربع') minute = 15;
+          else minute = parseInt(periodTimeMatch[2], 10) || 0;
+        }
+        hasTime = true;
+      } else if (afterJalaliNumberMatch) {
+        hour = parseInt(afterJalaliNumberMatch[1], 10);
+        if (afterJalaliNumberMatch[2]) {
+          if (afterJalaliNumberMatch[2] === 'نیم') minute = 30;
+          else if (afterJalaliNumberMatch[2] === 'ربع') minute = 15;
+          else minute = parseInt(afterJalaliNumberMatch[2], 10) || 0;
+        }
+        hasTime = true;
+      } else if (looseHalfQuarterMatch) {
+        hour = parseInt(looseHalfQuarterMatch[1], 10);
+        minute = looseHalfQuarterMatch[2] === 'نیم' ? 30 : 15;
+        hasTime = true;
+      }
+
+      if (hasTime) {
+        if (isEvening && hour >= 1 && hour <= 11) {
+          hour += 12;
+        } else if (!isMorning && !isEvening && hour >= 1 && hour <= 6) {
+          hour += 12;
+        }
+      }
+
+      hour = ((Number(hour) % 24) + 24) % 24;
+      minute = Math.min(59, Math.max(0, Number(minute) || 0));
+      const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+
+      if (!hasDate) {
+        dateSource = `امروز (${formatJalaliShort(targetDate)})`;
+      } else {
+        dateSource = `${formatJalaliShort(targetDate)}`;
+      }
+      if (!hasTime) {
+        timeSource = `${toPersianDigits(timeStr)} (پیش‌فرض)`;
+      } else {
+        timeSource = toPersianDigits(timeStr);
+      }
+
+      return {
+        dateISO: formatISODate(targetDate),
+        jalaliDate: formatJalaliShort(targetDate),
+        time: timeStr,
+        hour,
+        minute,
+        hasDate,
+        hasTime,
+        dateSummary: dateSource,
+        timeSummary: timeSource,
+        normalizedText: baseNormalized
+      };
+    }
+
+    function parseVoiceCommand(rawText) {
+      const exactUserText = String(rawText).replace(/\s+/g, ' ').trim();
+      const cleaned = fixPersianASRConfusions(exactUserText);
+      const timeAndDate = extractDateAndTimeFromPersian(exactUserText);
+      const normalized = timeAndDate.normalizedText;
+      const now = new Date();
+      let reminderMinutes = state.settings.defaultReminderMinutes;
+
+      const customRemMatch = normalized.match(/(\d+)\s*(ساعت|دقیقه|روز)\s*(?:قبل|زودتر)/);
+      if (customRemMatch) {
+        const val = parseInt(customRemMatch[1], 10);
+        const unit = customRemMatch[2];
+        if (unit === 'ساعت') reminderMinutes = val * 60;
+        else if (unit === 'دقیقه') reminderMinutes = val;
+        else if (unit === 'روز') reminderMinutes = val * 1440;
+      }
+
+      const eventKeywords = /(جلسه|قرار|ملاقات|دکتر|دندانپزشک|کلاس|امتحان|همایش|ویزیت|تماس با|یادآوری کن|میخوام برم|باید برم|با\s+[آ-ی]{2,})/;
+      const isEvent = timeAndDate.hasDate || timeAndDate.hasTime || eventKeywords.test(normalized);
+
+      if (isEvent) {
+        return {
+          kind: 'event',
+          id: 'ev_' + Date.now(),
+          title: exactUserText,
+          rawText: exactUserText,
+          dateISO: timeAndDate.dateISO,
+          jalaliDate: timeAndDate.jalaliDate,
+          time: timeAndDate.time,
+          hasExplicitDate: timeAndDate.hasDate,
+          hasExplicitTime: timeAndDate.hasTime,
+          reminderMinutes: reminderMinutes,
+          completed: false,
+          notified: false,
+          createdAt: new Date().toISOString()
+        };
+      } else {
+        let category = 'عمومی';
+        let amount = '';
+        let person = '';
+
+        const moneyMatch = normalized.match(/(\d+(?:[.,]\d+)?)\s*(تومن|تومان|هزار|میلیون|دلار|یورو|ریال)/);
+        if (moneyMatch || /(قرض|بدهکار|طلبکار|واریز|پول|حساب|خریدم|پرداخت|کرایه|چک)/.test(normalized)) {
+          category = 'مالی / قرض';
+          if (moneyMatch) {
+            amount = `${toPersianDigits(moneyMatch[1])} ${moneyMatch[2]}`;
+          }
+        } else if (/(خرید|بخرم|سوپرمارکت|نان|شیر|میوه|سبزی|گوشت|دارو)/.test(normalized)) {
+          category = 'خرید';
+        } else if (/(رمز|پسورد|شماره|آدرس|کد ملی|کارت|ایده)/.test(normalized)) {
+          category = 'شخصی';
+        }
+
+        const personMatch = cleaned.match(/(?:به|از|با)\s+([آ-ی]{2,15})(?:\s+(?:قرض|دادم|گرفتم|واریز|زدم|بدهکارم|طلبکارم))/);
+        if (personMatch) {
+          person = personMatch[1];
+        }
+
+        return {
+          kind: 'note',
+          id: 'nt_' + Date.now(),
+          title: exactUserText,
+          rawText: exactUserText,
+          category,
+          amount,
+          person,
+          extractedDateISO: timeAndDate.dateISO,
+          extractedJalaliDate: timeAndDate.jalaliDate,
+          extractedTime: timeAndDate.time,
+          jalaliTimestamp: `${formatJalaliShort(now)} - ${toPersianDigits(String(now.getHours()).padStart(2, '0'))}:${toPersianDigits(String(now.getMinutes()).padStart(2, '0'))}`,
+          createdAt: new Date().toISOString()
+        };
+      }
+    }
+
+    /*************************************************************************
+     * ۴. موتور تبدیل صدا به متن (Web Speech + Gemini Audio)
+     *************************************************************************/
+    let recognition = null;
+    let isRecording = false;
+    let finalTranscriptBuffer = '';
+    let latestInterimBuffer = '';
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let activeStream = null;
+    let audioContextGraph = null;
+    let geminiQuotaCooldownUntil = 0;
+    let isRestartingSpeech = false;
+
+    function cleanupAudioGraph() {
+      if (audioContextGraph) {
+        try {
+          if (audioContextGraph.source) audioContextGraph.source.disconnect();
+          if (audioContextGraph.highpass) audioContextGraph.highpass.disconnect();
+          if (audioContextGraph.compressor) audioContextGraph.compressor.disconnect();
+          if (audioContextGraph.gain) audioContextGraph.gain.disconnect();
+          if (audioContextGraph.ctx && audioContextGraph.ctx.state !== 'closed') {
+            audioContextGraph.ctx.close().catch(() => {});
+          }
+        } catch (_) {}
+        audioContextGraph = null;
+      }
+      if (activeStream) {
+        try {
+          activeStream.getTracks().forEach(t => t.stop());
+        } catch (_) {}
+        activeStream = null;
+      }
+    }
+
+    async function createEnhancedAudioStream() {
+      const rawStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: { ideal: 1 },
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true },
+          sampleRate: { ideal: 48000 }
+        }
+      });
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        return { stream: rawStream, cleanup: () => rawStream.getTracks().forEach(t => t.stop()) };
+      }
+
+      try {
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        const source = ctx.createMediaStreamSource(rawStream);
+
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 85;
+
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -24;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.15;
+
+        const gain = ctx.createGain();
+        gain.gain.value = 1.65;
+
+        const destination = ctx.createMediaStreamDestination();
+        source.connect(highpass);
+        highpass.connect(compressor);
+        compressor.connect(gain);
+        gain.connect(destination);
+
+        audioContextGraph = { ctx, source, highpass, compressor, gain };
+        return {
+          stream: destination.stream,
+          cleanup: () => {
+            rawStream.getTracks().forEach(t => t.stop());
+            cleanupAudioGraph();
+          }
+        };
+      } catch (_) {
+        return { stream: rawStream, cleanup: () => rawStream.getTracks().forEach(t => t.stop()) };
+      }
+    }
+
+    function scorePersianTranscriptCandidate(rawCandidate, rankIndex = 0, confidence = 0.75) {
+      const normalizedRaw = normalizePersianCharacters(rawCandidate || '');
+      const fixed = fixPersianASRConfusions(normalizedRaw);
+      const semantic = assessPersianSemanticMeaning(fixed);
+
+      if (!fixed) return -999;
+
+      let score = confidence * 12 + semantic.score * 1.8 - rankIndex * 0.45;
+      if (!semantic.isMeaningful) score -= 8;
+
+      const persianWords = fixed.split(/\s+/).filter(w => /^[\u0600-\u06FF]{2,}$/.test(w));
+      score += Math.min(persianWords.length * 1.1, 6);
+
+      if (/[a-zA-Z]{2,}/.test(fixed)) score -= 6;
+      if (/[^\u0600-\u06FF\d۰-۹\s:：،.؟!-]/.test(fixed)) score -= 3;
+
+      if (/[\d۰-۹]/.test(fixed)) score += 3.5;
+      const keyMatches = fixed.match(/(جلسه|قرار|ملاقات|دکتر|دندانپزشکی|ساعت|فردا|امروز|پس‌فردا|شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنج‌شنبه|جمعه|تومن|تومان|میلیون|هزار|قرض|دادم|گرفتم|صبح|عصر|شب|یادآوری)/g);
+      if (keyMatches) score += keyMatches.length * 2.4;
+
+      return score;
+    }
+
+    function selectBestSpeechAlternative(resultObj) {
+      if (!resultObj || resultObj.length === 0) return '';
+      if (resultObj.length === 1) return resultObj[0].transcript || '';
+
+      let bestRaw = resultObj[0].transcript || '';
+      let bestScore = -999;
+
+      for (let i = 0; i < resultObj.length; i++) {
+        const alt = resultObj[i];
+        const raw = alt.transcript || '';
+        const conf = typeof alt.confidence === 'number' && alt.confidence > 0
+          ? alt.confidence
+          : Math.max(0.2, 0.9 - i * 0.14);
+        const s = scorePersianTranscriptCandidate(raw, i, conf);
+        if (s > bestScore) {
+          bestScore = s;
+          bestRaw = raw;
+        }
+      }
+
+      return bestRaw;
+    }
+
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'fa-IR';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 6;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        isRestartingSpeech = false;
+        finalTranscriptBuffer = '';
+        latestInterimBuffer = '';
+        updateMicUI(true);
+        document.getElementById('status-badge').textContent = '🎙️ میکروفون با حساسیت بالا فعال است... واضح و طبیعی صحبت کنید';
+        document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400';
+        document.getElementById('transcript-text').textContent = '...';
+      };
+
+      recognition.onresult = (event) => {
+        let finalizedChunk = '';
+        let interimChunk = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const chosen = selectBestSpeechAlternative(res);
+          if (res.isFinal) {
+            finalizedChunk += chosen + ' ';
+          } else {
+            interimChunk += chosen + ' ';
+          }
+        }
+
+        if (finalizedChunk.trim()) {
+          finalTranscriptBuffer = `${finalTranscriptBuffer} ${finalizedChunk}`.replace(/\s+/g, ' ').trim() + ' ';
+        }
+        latestInterimBuffer = interimChunk.trim();
+
+        const previewRaw = `${finalTranscriptBuffer} ${latestInterimBuffer}`.replace(/\s+/g, ' ').trim();
+        const previewFixed = fixPersianASRConfusions(previewRaw);
+        if (previewFixed) {
+          const dtPreview = extractDateAndTimeFromPersian(previewFixed);
+          const dtHint = (dtPreview.hasDate || dtPreview.hasTime)
+            ? `  [📅 ${dtPreview.jalaliDate} | ⏰ ${toPersianDigits(dtPreview.time)}]`
+            : '';
+          document.getElementById('transcript-text').textContent = `«${previewFixed}»${dtHint}`;
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'aborted') return;
+        if (event.error === 'no-speech' && isRecording) {
+          isRestartingSpeech = true;
+          return;
+        }
+        isRecording = false;
+        isRestartingSpeech = false;
+        updateMicUI(false);
+        let msg = 'خطا در دریافت صدا. دوباره تلاش کنید.';
+        if (event.error === 'not-allowed') {
+          msg = 'دسترسی به میکروفون مسدود است. مجوز مرورگر را بررسی کنید.';
+        } else if (event.error === 'no-speech') {
+          msg = 'صدایی شنیده نشد. نزدیک‌تر به میکروفون صحبت کنید.';
+        } else if (event.error === 'audio-capture') {
+          msg = 'میکروفون در دسترس نیست یا توسط برنامه دیگری اشغال است.';
+        } else if (event.error === 'network') {
+          msg = 'ارتباط شبکه برای تشخیص گفتار قطع شد.';
+        }
+        document.getElementById('status-badge').textContent = msg;
+        document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300';
+      };
+
+      recognition.onend = () => {
+        if (isRecording && isRestartingSpeech) {
+          isRestartingSpeech = false;
+          try {
+            recognition.start();
+            return;
+          } catch (_) {}
+        }
+
+        isRecording = false;
+        isRestartingSpeech = false;
+        updateMicUI(false);
+
+        const combinedRaw = `${finalTranscriptBuffer} ${latestInterimBuffer}`.replace(/\s+/g, ' ').trim();
+        if (combinedRaw) {
+          const correctedText = fixPersianASRConfusions(combinedRaw);
+          document.getElementById('transcript-text').textContent = `«${correctedText}»`;
+          processUserCommand(correctedText);
+        } else {
+          document.getElementById('status-badge').textContent = 'آماده شنیدن دستور شما';
+          document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        }
+      };
+    }
+
+    async function startGeminiAudioRecording() {
+      try {
+        const enhanced = await createEnhancedAudioStream();
+        activeStream = enhanced.stream;
+        audioChunks = [];
+
+        const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+        const recorderOptions = {
+          ...(preferredMime ? { mimeType: preferredMime } : {}),
+          audioBitsPerSecond: 128000
+        };
+        mediaRecorder = new MediaRecorder(activeStream, recorderOptions);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+          isRecording = false;
+          updateMicUI(false);
+          const recordedMime = mediaRecorder.mimeType || 'audio/webm';
+          enhanced.cleanup();
+
+          const audioBlob = new Blob(audioChunks, { type: recordedMime });
+          if (audioBlob.size < 400) {
+            showToast('صدایی ضبط نشد؛ دوباره صحبت کنید');
+            return;
+          }
+          await processAudioWithGemini(audioBlob);
+        };
+
+        mediaRecorder.start(250);
+        isRecording = true;
+        updateMicUI(true);
+        document.getElementById('status-badge').textContent = '🎙️ ضبط حساس با تقویت صدا... صحبت کنید';
+        document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300';
+        document.getElementById('transcript-text').textContent = 'پس از پایان جمله، دکمه توقف را لمس کنید...';
+      } catch (err) {
+        cleanupAudioGraph();
+        console.error(err);
+        showToast('دسترسی به میکروفون داده نشد');
+      }
+    }
+
+    async function processAudioWithGemini(audioBlob) {
+      if (Date.now() < geminiQuotaCooldownUntil) {
+        showToast('سهمیه روزانه Gemini پر است؛ از تشخیص صدای مرورگر استفاده می‌شود');
+        if (!recognition) initSpeechRecognition();
+        if (recognition) {
+          try { recognition.start(); } catch (_) {}
+        }
+        return;
+      }
+
+      document.getElementById('status-badge').textContent = '⚡ در حال شنود دقیق فارسی با موتور صوتی Gemini...';
+      try {
+        const base64Audio = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(audioBlob);
+        });
+
+        const cleanMimeType = (audioBlob.type || 'audio/webm').split(';')[0].trim();
+        const now = new Date();
+        const todayJalali = formatJalaliFull(now);
+        const todayISO = formatISODate(now);
+
+        const promptText = `تو یک موتور پیشرفته تبدیل صدای محاوره‌ای و رسمی زبان فارسی به متن (Persian ASR Engine) هستی.
+امروز: ${todayJalali} (${todayISO}).
+
+قوانین دقیق شنود و نویسه‌گردانی فارسی:
+1. صدای فارسی را با بالاترین دقت به خط فارسی استاندارد و طبیعی بنویس (اعداد تاریخ و ساعت، روزهای هفته، ماه‌های شمسی، نام افراد و مبالغ را دقیق بشنو).
+2. اگر گوینده به صورت محاوره‌ای گفت مثلاً «دو دی ۱۰ صبح جلسه با علی» یا «۹ دی ساعت ۹ جلسه با مدیر» یا «ده تومن به حسن قرض دادم»، عین کلمات شنیده‌شده را دقیقاً به فارسی بنویس و جایگزین اشتباه نساز.
+3. "transcript" و "title" باید عین متن شنیده‌شده فارسی باشند.
+4. اگر دستور شامل برنامه، جلسه، قرار، یادآوری یا تاریخ/ساعت است kind="event" و dateISO (YYYY-MM-DD) و time (HH:MM) را استخراج کن؛ در غیر این صورت kind="note".
+
+فقط یک JSON معتبر و بدون متن اضافه برگردان:
+{"transcript":"","kind":"event|note","title":"","dateISO":"YYYY-MM-DD","time":"HH:MM","reminderMinutes":120,"category":"مالی / قرض|خرید|شخصی|عمومی","amount":"","person":""}`;
+
+        const parseResilientGeminiJSON = (rawStr) => {
+          let cleaned = String(rawStr || '')
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+
+          try {
+            return JSON.parse(cleaned);
+          } catch (_) {
+            const firstBrace = cleaned.indexOf('{');
+            if (firstBrace !== -1) {
+              cleaned = cleaned.slice(firstBrace);
+            }
+
+            let inString = false;
+            let escaped = false;
+            for (let i = 0; i < cleaned.length; i++) {
+              const ch = cleaned[i];
+              if (escaped) {
+                escaped = false;
+                continue;
+              }
+              if (ch === '\\') {
+                escaped = true;
+                continue;
+              }
+              if (ch === '"') {
+                inString = !inString;
+              }
+            }
+            if (inString) {
+              cleaned += '"';
+            }
+
+            cleaned = cleaned.replace(/,\s*$/, '');
+            if (!cleaned.endsWith('}')) {
+              cleaned += '}';
+            }
+
+            try {
+              return JSON.parse(cleaned);
+            } catch (__) {
+              const pickField = (key) => {
+                const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*"([^"]*)`));
+                return m ? m[1] : '';
+              };
+              const fallbackTranscript = pickField('transcript') || pickField('title');
+              if (fallbackTranscript) {
+                return {
+                  transcript: fallbackTranscript,
+                  title: pickField('title') || fallbackTranscript,
+                  kind: pickField('kind') || 'note',
+                  dateISO: pickField('dateISO'),
+                  time: pickField('time'),
+                  category: pickField('category') || 'عمومی',
+                  amount: pickField('amount'),
+                  person: pickField('person')
+                };
+              }
+              throw new Error('پاسخ JSON نامعتبر از Gemini دریافت شد');
+            }
+          }
+        };
+
+        const apiKeyParam = state.settings.geminiApiKey ? `?key=${encodeURIComponent(state.settings.geminiApiKey)}` : '';
+        const modelsToTry = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+        let candidateText = '';
+        let lastErr = null;
+
+        for (const modelName of modelsToTry) {
+          try {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent${apiKeyParam}`;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 16000);
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{
+                  role: 'user',
+                  parts: [
+                    { text: promptText },
+                    {
+                      inlineData: {
+                        mimeType: cleanMimeType,
+                        data: base64Audio
+                      }
+                    }
+                  ]
+                }],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.0,
+                  maxOutputTokens: 1024
+                }
+              })
+            });
+            clearTimeout(timeoutId);
+
+            const json = await response.json();
+            const txt = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+            if (!response.ok || !txt) {
+              const err = new Error((json && json.error && json.error.message) || `HTTP ${response.status}`);
+              err.status = response.status;
+              throw err;
+            }
+            candidateText = txt;
+            break;
+          } catch (attemptErr) {
+            lastErr = attemptErr;
+            if (attemptErr.status === 429 || /quota|rate.?limit|exceeded your current quota|resource_exhausted/i.test(attemptErr.message || '')) {
+              throw attemptErr;
+            }
+          }
+        }
+
+        if (!candidateText) {
+          throw lastErr || new Error('پاسخی از موتور صوتی Gemini دریافت نشد');
+        }
+
+        const aiResult = parseResilientGeminiJSON(candidateText);
+        const exactTranscript = normalizePersianCharacters((aiResult.transcript || aiResult.title || '').replace(/\s+/g, ' ').trim());
+        const semanticCheck = assessPersianSemanticMeaning(exactTranscript);
+        const localDT = extractDateAndTimeFromPersian(exactTranscript);
+        document.getElementById('transcript-text').textContent = `«${exactTranscript}» [📅 ${localDT.jalaliDate} | ⏰ ${toPersianDigits(localDT.time)}]`;
+        showQuickReparseBar(exactTranscript);
+
+        if (!semanticCheck.isMeaningful) {
+          showToast(`⚠️ متن شنیده‌شده ممکن است بی‌معنی باشد (${semanticCheck.reasons.join('، ')})؛ در کادر اصلاح بررسی کنید`);
+        }
+
+        if (aiResult.kind === 'event') {
+          const validDateISO = /^\d{4}-\d{2}-\d{2}$/.test(aiResult.dateISO) ? aiResult.dateISO : localDT.dateISO;
+          const validTime = /^\d{1,2}:\d{2}$/.test(aiResult.time) ? aiResult.time.padStart(5, '0') : localDT.time;
+          const [y, m, d] = validDateISO.split('-').map(Number);
+          const evObj = {
+            kind: 'event',
+            id: 'ev_' + Date.now(),
+            title: exactTranscript,
+            rawText: exactTranscript,
+            dateISO: validDateISO,
+            jalaliDate: formatJalaliShort(new Date(y, m - 1, d)),
+            time: validTime,
+            reminderMinutes: Number(aiResult.reminderMinutes) || state.settings.defaultReminderMinutes,
+            completed: false,
+            notified: false,
+            createdAt: new Date().toISOString()
+          };
+          registerParsedObject(evObj);
+        } else {
+          const ntObj = {
+            kind: 'note',
+            id: 'nt_' + Date.now(),
+            title: exactTranscript,
+            rawText: exactTranscript,
+            category: aiResult.category || 'عمومی',
+            amount: aiResult.amount || '',
+            person: aiResult.person || '',
+            extractedDateISO: /^\d{4}-\d{2}-\d{2}$/.test(aiResult.dateISO) ? aiResult.dateISO : localDT.dateISO,
+            extractedJalaliDate: localDT.jalaliDate,
+            extractedTime: /^\d{1,2}:\d{2}$/.test(aiResult.time) ? aiResult.time.padStart(5, '0') : localDT.time,
+            jalaliTimestamp: `${formatJalaliShort(now)} - ${toPersianDigits(String(now.getHours()).padStart(2, '0'))}:${toPersianDigits(String(now.getMinutes()).padStart(2, '0'))}`,
+            createdAt: new Date().toISOString()
+          };
+          registerParsedObject(ntObj);
+        }
+
+        document.getElementById('status-badge').textContent = 'با موفقیت پردازش و ثبت شد';
+        document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300';
+      } catch (err) {
+        const errMsg = err.name === 'AbortError' ? 'پاسخ‌گویی طول کشید؛ دوباره تلاش کنید' : (err.message || '');
+        const isQuotaError =
+          err.status === 429 ||
+          /quota|rate.?limit|exceeded your current quota|resource_exhausted/i.test(errMsg);
+
+        if (isQuotaError) {
+          const retryMatch = errMsg.match(/retry in\s*([\d.]+)m/i);
+          const cooldownMs = retryMatch ? Math.min(3600000, Math.max(60000, parseFloat(retryMatch[1]) * 60000)) : 900000;
+          geminiQuotaCooldownUntil = Date.now() + cooldownMs;
+
+          showToast('سهمیه رایگان Gemini تمام شد؛ به تشخیص صدای مرورگر سوییچ شد');
+          document.getElementById('status-badge').textContent = 'سهمیه Gemini پر شد — تشخیص صدای مرورگر فعال است';
+          document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200';
+          if (!recognition) initSpeechRecognition();
+          if (recognition) {
+            try {
+              recognition.start();
+              return;
+            } catch (_) {}
+          }
+          return;
+        }
+
+        console.error('Gemini Audio Error:', err);
+        showToast('موتور صوتی Gemini در دسترس نبود؛ از تشخیص صدای مرورگر استفاده می‌شود');
+        if (!recognition) initSpeechRecognition();
+        if (recognition) {
+          try {
+            recognition.start();
+            return;
+          } catch (_) {}
+        }
+        document.getElementById('status-badge').textContent = 'خطا در تحلیل صوتی';
+        document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300';
+      }
+    }
+
+    function toggleVoiceRecognition() {
+      const canUseGeminiEngine = state.settings.useGeminiAudio !== false && Date.now() >= geminiQuotaCooldownUntil;
+      if (canUseGeminiEngine && typeof MediaRecorder !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        if (isRecording && mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        } else {
+          startGeminiAudioRecording();
+        }
+        return;
+      }
+
+      if (!recognition) {
+        initSpeechRecognition();
+        if (!recognition) {
+          showToast('تشخیص صدا در این مرورگر فعال نیست. از کادر متن استفاده کنید.');
+          return;
+        }
+      }
+
+      if (isRecording) {
+        isRestartingSpeech = false;
+        recognition.stop();
+      } else {
+        try {
+          recognition.start();
+        } catch (e) {
+          isRestartingSpeech = false;
+          recognition.stop();
+        }
+      }
+    }
+
+    function updateMicUI(recording) {
+      const btn = document.getElementById('mic-btn');
+      const micIcon = document.getElementById('mic-icon');
+      const stopIcon = document.getElementById('stop-icon');
+      const eq = document.getElementById('eq-indicator');
+      const hint = document.getElementById('mic-hint');
+
+      if (recording) {
+        btn.classList.add('mic-pulse', 'from-rose-600', 'to-orange-500');
+        btn.classList.remove('from-indigo-600', 'via-indigo-500', 'to-violet-500');
+        micIcon.classList.add('hidden');
+        stopIcon.classList.remove('hidden');
+        eq.classList.remove('hidden');
+        eq.classList.add('flex');
+        hint.textContent = 'در حال گوش دادن... برای پایان لمس کنید';
+      } else {
+        btn.classList.remove('mic-pulse', 'from-rose-600', 'to-orange-500');
+        btn.classList.add('from-indigo-600', 'via-indigo-500', 'to-violet-500');
+        micIcon.classList.remove('hidden');
+        stopIcon.classList.add('hidden');
+        eq.classList.add('hidden');
+        eq.classList.remove('flex');
+        hint.textContent = 'برای صحبت کردن لمس کنید';
+      }
+    }
+
+    function showQuickReparseBar(text) {
+      const bar = document.getElementById('quick-reparse-bar');
+      const input = document.getElementById('heard-edit-input');
+      bar.classList.remove('hidden');
+      input.value = text;
+    }
+
+    function reparseEditedTranscript() {
+      const editedText = document.getElementById('heard-edit-input').value.trim();
+      if (!editedText) return;
+
+      if (state.lastCreatedId) {
+        state.events = state.events.filter(e => e.id !== state.lastCreatedId);
+        state.notes = state.notes.filter(n => n.id !== state.lastCreatedId);
+      }
+
+      document.getElementById('transcript-text').textContent = `«${editedText}»`;
+      processUserCommand(editedText);
+    }
+
+    function handleManualSubmit() {
+      const input = document.getElementById('manual-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      document.getElementById('transcript-text').textContent = `«${text}»`;
+      processUserCommand(text);
+    }
+
+    /*************************************************************************
+     * ۵. پردازش، ثبت و نمایش کارت هوشمند "متوجه شدم"
+     *************************************************************************/
+    function processUserCommand(text) {
+      const normalizedForCheck = fixPersianASRConfusions(text);
+      const semanticCheck = assessPersianSemanticMeaning(normalizedForCheck);
+      showQuickReparseBar(text);
+      if (!semanticCheck.isMeaningful) {
+        showToast(`⚠️ عبارت شنیده‌شده کامل یا معنادار نیست (${semanticCheck.reasons.join('، ')})؛ می‌توانید اصلاح کنید`);
+      }
+      const parsed = parseVoiceCommand(text);
+      registerParsedObject(parsed);
+    }
+
+    function registerParsedObject(parsed) {
+      state.latestParsedItem = parsed;
+      state.lastCreatedId = parsed.id;
+
+      if (parsed.kind === 'event') {
+        state.events.unshift(parsed);
+        switchTab('events');
+        showToast('برنامه جدید ثبت شد ✓');
+
+        if (state.settings.autoICS) {
+          setTimeout(() => generateAndDownloadICS(parsed), 400);
+        }
+      } else {
+        state.notes.unshift(parsed);
+        switchTab('notes');
+        showToast('یادداشت ذخیره شد ✓');
+      }
+
+      persistState();
+      renderLists();
+      showConfirmationCard(parsed);
+
+      document.getElementById('status-badge').textContent = 'با موفقیت پردازش و ثبت شد';
+      document.getElementById('status-badge').className = 'inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300';
+    }
+
+    function showConfirmationCard(item) {
+      const card = document.getElementById('ai-confirmation-card');
+      const typeLabel = document.getElementById('parsed-type-label');
+      const summaryTitle = document.getElementById('parsed-summary-title');
+      const chips = document.getElementById('parsed-details-chips');
+      const icsBtn = document.getElementById('confirm-ics-btn');
+
+      card.classList.remove('hidden');
+      summaryTitle.textContent = item.title;
+      chips.innerHTML = '';
+
+      if (item.kind === 'event') {
+        typeLabel.textContent = 'متوجه شدم: برنامه و جلسه';
+        icsBtn.classList.remove('hidden');
+        const remLabel = formatReminderLabel(item.reminderMinutes);
+        const hInfo = evaluateJalaliHoliday(item.dateISO);
+        const holidayChip = hInfo.isHoliday
+          ? `<span class="px-2.5 py-1 rounded-xl bg-rose-500 text-white font-extrabold shadow-sm">🔴 ${escapeHTML(hInfo.label)}</span>`
+          : `<span class="px-2.5 py-1 rounded-xl bg-emerald-400/20 text-emerald-100 font-medium">✓ روز کاری غیرتعطیل</span>`;
+        chips.innerHTML = `
+          <span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">📅 ${item.jalaliDate} (${hInfo.jalaliFull})</span>
+          <span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">⏰ ساعت ${toPersianDigits(item.time)}</span>
+          <span class="px-2.5 py-1 rounded-xl bg-amber-400/25 text-amber-100 font-bold">🔔 یادآوری ${remLabel}</span>
+          ${holidayChip}
+        `;
+      } else {
+        typeLabel.textContent = 'متوجه شدم: یادداشت و ثبت موضوع';
+        icsBtn.classList.add('hidden');
+        let html = `<span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">🏷️ دسته: ${item.category}</span>`;
+        if (item.extractedJalaliDate) {
+          html += `<span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">📅 ${item.extractedJalaliDate}</span>`;
+        }
+        if (item.extractedTime) {
+          html += `<span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">⏰ ${toPersianDigits(item.extractedTime)}</span>`;
+        }
+        if (item.amount) {
+          html += `<span class="px-2.5 py-1 rounded-xl bg-emerald-400/25 text-emerald-100 font-bold">💰 مبلغ: ${item.amount}</span>`;
+        }
+        if (item.person) {
+          html += `<span class="px-2.5 py-1 rounded-xl bg-white/15 font-medium">👤 شخص: ${item.person}</span>`;
+        }
+        chips.innerHTML = html;
+      }
+    }
+
+    function dismissConfirmation() {
+      document.getElementById('ai-confirmation-card').classList.add('hidden');
+    }
+
+    function openEditParsedModal() {
+      if (!state.latestParsedItem) return;
+      openEditModal(state.latestParsedItem.id, state.latestParsedItem.kind);
+    }
+
+    function downloadLatestEventICS() {
+      if (state.latestParsedItem && state.latestParsedItem.kind === 'event') {
+        generateAndDownloadICS(state.latestParsedItem);
+      }
+    }
+
+    /*************************************************************************
+     * ۶. تولید فایل استاندارد تقویم گوشی (.ics) با آلارم (VALARM)
+     *************************************************************************/
+    function generateAndDownloadICS(ev) {
+      try {
+        const [year, month, day] = ev.dateISO.split('-').map(Number);
+        const [hour, minute] = ev.time.split(':').map(Number);
+
+        const startDate = new Date(year, month - 1, day, hour, minute, 0);
+        const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+
+        const formatICSDate = (d) => {
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+        };
+
+        const alarmMinutes = ev.reminderMinutes || 120;
+        const icsContent = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Persian Voice Smart Planner//FA',
+          'CALSCALE:GREGORIAN',
+          'BEGIN:VEVENT',
+          `UID:${ev.id}@voiceplanner.local`,
+          `DTSTAMP:${formatICSDate(new Date())}`,
+          `DTSTART:${formatICSDate(startDate)}`,
+          `DTEND:${formatICSDate(endDate)}`,
+          `SUMMARY:${ev.title}`,
+          `DESCRIPTION:ثبت شده با دستیار صوتی هوشمند (${ev.jalaliDate})`,
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:یادآوری: ${ev.title}`,
+          `TRIGGER:-PT${alarmMinutes}M`,
+          'END:VALARM',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `event_${ev.dateISO}.ics`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('فایل تقویم (.ics) ساخته شد؛ برای ثبت در تقویم گوشی باز کنید');
+      } catch (err) {
+        console.error(err);
+        showToast('خطا در ساخت فایل تقویم');
+      }
+    }
+
+    /*************************************************************************
+     * ۷. مدیریت بخش اسناد و مدارک (ذخیره عکس فشرده، پیش‌نمایش، جستجو و اشتراک‌گذاری)
+     *************************************************************************/
+    let draftDocImages = { front: '', back: '' };
+    let activeShareDocId = null;
+    let lightboxState = { src: '', title: '', side: '', zoomed: false };
+
+    function compressImageFileToDataURL(file, maxDimension = 1280, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('فایل انتخاب‌شده تصویر نیست'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('خطا در خواندن تصویر'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('خطا در بارگذاری تصویر'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            try {
+              const compressed = canvas.toDataURL('image/jpeg', quality);
+              resolve(compressed);
+            } catch (_) {
+              resolve(ev.target.result);
+            }
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleDocumentImageUpload(event, side) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        showToast('در حال بهینه‌سازی و آماده‌سازی تصویر...');
+        const compressedUrl = await compressImageFileToDataURL(file);
+        draftDocImages[side] = compressedUrl;
+        updateDraftDocumentPreviews();
+        showToast(`تصویر ${side === 'front' ? 'روی مدرک' : 'پشت مدرک'} آماده شد ✓`);
+      } catch (err) {
+        showToast(err.message || 'خطا در پردازش تصویر');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function clearDocumentSideImage(side) {
+      draftDocImages[side] = '';
+      updateDraftDocumentPreviews();
+    }
+
+    function updateDraftDocumentPreviews() {
+      const frontBox = document.getElementById('doc-front-preview-box');
+      const frontImg = document.getElementById('doc-front-preview-img');
+      if (draftDocImages.front) {
+        frontImg.src = draftDocImages.front;
+        frontBox.classList.remove('hidden');
+      } else {
+        frontImg.src = '';
+        frontBox.classList.add('hidden');
+      }
+
+      const backBox = document.getElementById('doc-back-preview-box');
+      const backImg = document.getElementById('doc-back-preview-img');
+      if (draftDocImages.back) {
+        backImg.src = draftDocImages.back;
+        backBox.classList.remove('hidden');
+      } else {
+        backImg.src = '';
+        backBox.classList.add('hidden');
+      }
+    }
+
+    function openDocumentModal(docId = null) {
+      document.getElementById('doc-edit-id').value = '';
+      document.getElementById('doc-title-input').value = '';
+      document.getElementById('doc-category-input').value = 'کارت ملی و شناسنامه';
+      document.getElementById('doc-number-input').value = '';
+      document.getElementById('doc-expiry-input').value = '';
+      document.getElementById('doc-notes-input').value = '';
+      draftDocImages = { front: '', back: '' };
+
+      if (docId) {
+        const doc = state.documents.find(d => d.id === docId);
+        if (!doc) return;
+        document.getElementById('doc-modal-title').textContent = 'ویرایش سند و مدرک';
+        document.getElementById('doc-edit-id').value = doc.id;
+        document.getElementById('doc-title-input').value = doc.title || '';
+        document.getElementById('doc-category-input').value = doc.category || 'سایر مدارک';
+        document.getElementById('doc-number-input').value = doc.docNumber || '';
+        document.getElementById('doc-expiry-input').value = doc.expiryDate || '';
+        document.getElementById('doc-notes-input').value = doc.notes || '';
+        draftDocImages = {
+          front: doc.frontImage || '',
+          back: doc.backImage || ''
+        };
+      } else {
+        document.getElementById('doc-modal-title').textContent = 'افزودن سند یا مدرک جدید';
+      }
+
+      updateDraftDocumentPreviews();
+      openModal('doc-modal');
+    }
+
+    function saveDocumentItem() {
+      const title = document.getElementById('doc-title-input').value.trim();
+      if (!title) {
+        showToast('لطفاً عنوان مدرک را وارد کنید (مثلاً کارت ملی یا گذرنامه)');
+        return;
+      }
+
+      const editId = document.getElementById('doc-edit-id').value;
+      const category = document.getElementById('doc-category-input').value;
+      const docNumber = document.getElementById('doc-number-input').value.trim();
+      const expiryDate = document.getElementById('doc-expiry-input').value.trim();
+      const notes = document.getElementById('doc-notes-input').value.trim();
+      const now = new Date();
+      const nowJal = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      const stamp = `${formatJalaliShort(now)} (${formatJalaliNumeric(nowJal.jy, nowJal.jm, nowJal.jd)}) - ${toPersianDigits(String(now.getHours()).padStart(2, '0'))}:${toPersianDigits(String(now.getMinutes()).padStart(2, '0'))}`;
+
+      if (editId) {
+        const idx = state.documents.findIndex(d => d.id === editId);
+        if (idx !== -1) {
+          state.documents[idx] = {
+            ...state.documents[idx],
+            title,
+            category,
+            docNumber,
+            expiryDate,
+            notes,
+            frontImage: draftDocImages.front || '',
+            backImage: draftDocImages.back || '',
+            updatedAt: stamp
+          };
+        }
+        showToast('اطلاعات مدرک به‌روزرسانی شد ✓');
+      } else {
+        state.documents.unshift({
+          kind: 'document',
+          id: 'doc_' + Date.now(),
+          title,
+          category,
+          docNumber,
+          expiryDate,
+          notes,
+          frontImage: draftDocImages.front || '',
+          backImage: draftDocImages.back || '',
+          jalaliTimestamp: stamp,
+          createdAt: now.toISOString()
+        });
+        showToast('مدرک با موفقیت ذخیره شد ✓');
+      }
+
+      persistState();
+      switchTab('docs');
+      renderLists();
+      closeModal('doc-modal');
+    }
+
+    function deleteDocumentItem(docId) {
+      state.documents = state.documents.filter(d => d.id !== docId);
+      persistState();
+      renderLists();
+      showToast('مدرک حذف شد');
+    }
+
+    function openDocumentLightbox(docId, side) {
+      const doc = state.documents.find(d => d.id === docId);
+      if (!doc) return;
+      const src = side === 'back' ? doc.backImage : doc.frontImage;
+      if (!src) return;
+
+      lightboxState = {
+        src,
+        title: doc.title,
+        side: side === 'back' ? 'تصویر پشت مدرک' : 'تصویر روی مدرک',
+        zoomed: false
+      };
+
+      const imgEl = document.getElementById('lightbox-image');
+      imgEl.src = src;
+      imgEl.style.transform = 'scale(1)';
+      document.getElementById('lightbox-zoom-btn').textContent = 'بزرگ‌نمایی ۱.۸×';
+      document.getElementById('lightbox-doc-title').textContent = doc.title;
+      document.getElementById('lightbox-doc-side').textContent = `${doc.category} • ${lightboxState.side}`;
+      openModal('doc-lightbox-modal');
+    }
+
+    function toggleLightboxZoom() {
+      const imgEl = document.getElementById('lightbox-image');
+      const btn = document.getElementById('lightbox-zoom-btn');
+      lightboxState.zoomed = !lightboxState.zoomed;
+      imgEl.style.transform = lightboxState.zoomed ? 'scale(1.8)' : 'scale(1)';
+      btn.textContent = lightboxState.zoomed ? 'اندازه عادی ۱×' : 'بزرگ‌نمایی ۱.۸×';
+    }
+
+    function triggerDataURLDownload(dataUrl, filename) {
+      if (!dataUrl) return;
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function downloadLightboxImage() {
+      if (!lightboxState.src) return;
+      const safeName = (lightboxState.title || 'document').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_');
+      const sideTag = lightboxState.side.includes('پشت') ? 'back' : 'front';
+      triggerDataURLDownload(lightboxState.src, `${safeName}_${sideTag}.jpg`);
+      showToast('تصویر مدرک دانلود شد ✓');
+    }
+
+    function formatDocumentShareText(doc) {
+      const lines = [`📄 ${doc.title}`];
+      if (doc.category) lines.push(`🏷️ دسته‌بندی: ${doc.category}`);
+      if (doc.docNumber) lines.push(`🔢 شماره / شناسه: ${doc.docNumber}`);
+      if (doc.expiryDate) lines.push(`⏳ تاریخ انقضا: ${doc.expiryDate}`);
+      if (doc.notes) lines.push(`📝 توضیحات: ${doc.notes}`);
+      const imgCount = (doc.frontImage ? 1 : 0) + (doc.backImage ? 1 : 0);
+      if (imgCount > 0) {
+        lines.push(`🖼️ دارای ${toPersianDigits(imgCount)} تصویر پیوست (در صورت نیاز عکس دانلودشده را ضمیمه کنید)`);
+      }
+      return lines.join('\n');
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function openDocumentShareModal(docId) {
+      const doc = state.documents.find(d => d.id === docId);
+      if (!doc) return;
+      activeShareDocId = doc.id;
+
+      const summaryText = formatDocumentShareText(doc);
+      document.getElementById('share-doc-preview-card').innerHTML = `
+        <div class="font-extrabold text-slate-900 dark:text-white">${escapeHTML(doc.title)}</div>
+        <div class="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed mt-1">${escapeHTML(summaryText)}</div>
+      `;
+
+      const nativeBtn = document.getElementById('native-share-btn');
+      if (typeof navigator.share === 'function') {
+        nativeBtn.classList.remove('hidden');
+      } else {
+        nativeBtn.classList.add('hidden');
+      }
+
+      openModal('doc-share-modal');
+    }
+
+    async function dataURLToImageFile(dataUrl, filename) {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      return new File([blob], filename, { type: blob.type || 'image/jpeg' });
+    }
+
+    async function shareDocumentNative() {
+      const doc = state.documents.find(d => d.id === activeShareDocId);
+      if (!doc || typeof navigator.share !== 'function') return;
+
+      const text = formatDocumentShareText(doc);
+      const safeName = (doc.title || 'document').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_');
+      const files = [];
+
+      try {
+        if (doc.frontImage) {
+          files.push(await dataURLToImageFile(doc.frontImage, `${safeName}_front.jpg`));
+        }
+        if (doc.backImage) {
+          files.push(await dataURLToImageFile(doc.backImage, `${safeName}_back.jpg`));
+        }
+
+        if (files.length > 0 && navigator.canShare && navigator.canShare({ files })) {
+          await navigator.share({
+            title: doc.title,
+            text,
+            files
+          });
+          showToast('اشتراک‌گذاری انجام شد ✓');
+          return;
+        }
+
+        await navigator.share({
+          title: doc.title,
+          text
+        });
+        showToast('متن مدرک به اشتراک گذاشته شد ✓');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          copyTextFallback(text);
+          showToast('متن مدرک کپی شد؛ می‌توانید در پیام‌رسان جایگذاری کنید');
+        }
+      }
+    }
+
+    function shareDocumentToTelegram() {
+      const doc = state.documents.find(d => d.id === activeShareDocId);
+      if (!doc) return;
+      const text = formatDocumentShareText(doc);
+      copyTextFallback(text);
+      const url = `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      showToast('تلگرام باز شد و متن مدرک نیز کپی گردید ✓');
+    }
+
+    function shareDocumentToWhatsApp() {
+      const doc = state.documents.find(d => d.id === activeShareDocId);
+      if (!doc) return;
+      const text = formatDocumentShareText(doc);
+      copyTextFallback(text);
+      const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      showToast('واتساپ باز شد و متن مدرک نیز کپی گردید ✓');
+    }
+
+    function copyShareDocumentText() {
+      const doc = state.documents.find(d => d.id === activeShareDocId);
+      if (!doc) return;
+      const text = formatDocumentShareText(doc);
+      copyTextFallback(text);
+      showToast('اطلاعات مدرک در کلیپ‌بورد کپی شد ✓');
+    }
+
+    function downloadShareDocumentImages() {
+      const doc = state.documents.find(d => d.id === activeShareDocId);
+      if (!doc) return;
+      const safeName = (doc.title || 'document').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_');
+      let count = 0;
+      if (doc.frontImage) {
+        triggerDataURLDownload(doc.frontImage, `${safeName}_front.jpg`);
+        count++;
+      }
+      if (doc.backImage) {
+        setTimeout(() => {
+          triggerDataURLDownload(doc.backImage, `${safeName}_back.jpg`);
+        }, count > 0 ? 250 : 0);
+        count++;
+      }
+      if (count === 0) {
+        showToast('این مدرک تصویری ندارد');
+      } else {
+        showToast(`${toPersianDigits(count)} تصویر مدرک برای ارسال در پیام‌رسان دانلود شد ✓`);
+      }
+    }
+
+    function quickCopyDocDetails(docId) {
+      const doc = state.documents.find(d => d.id === docId);
+      if (!doc) return;
+      copyTextFallback(formatDocumentShareText(doc));
+      showToast('اطلاعات مدرک کپی شد ✓');
+    }
+
+    /*************************************************************************
+     * ۸. رندر لیست‌ها، ویرایش، حذف و جستجو
+     *************************************************************************/
+    function formatReminderLabel(mins) {
+      if (mins < 60) return `${toPersianDigits(mins)} دقیقه قبل`;
+      if (mins === 1440) return '۱ روز قبل';
+      return `${toPersianDigits(mins / 60)} ساعت قبل`;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const tabEv = document.getElementById('tab-events');
+      const tabNt = document.getElementById('tab-notes');
+      const tabDc = document.getElementById('tab-docs');
+      const evContainer = document.getElementById('events-container');
+      const ntContainer = document.getElementById('notes-container');
+      const dcContainer = document.getElementById('docs-container');
+      const noteCatFilter = document.getElementById('note-category-filter');
+      const docCatFilter = document.getElementById('doc-category-filter');
+      const docToolbar = document.getElementById('doc-add-toolbar');
+      const voiceSection = document.getElementById('voice-assistant-section');
+      const floatingMic = document.getElementById('floating-mic-wrapper');
+
+      const inactiveClass = 'flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 text-slate-600 dark:text-slate-400 min-w-0';
+
+      tabEv.className = inactiveClass;
+      tabNt.className = inactiveClass;
+      tabDc.className = inactiveClass;
+
+      evContainer.classList.add('hidden');
+      ntContainer.classList.add('hidden');
+      dcContainer.classList.add('hidden');
+      noteCatFilter.classList.add('hidden');
+      docCatFilter.classList.add('hidden');
+      docToolbar.classList.add('hidden');
+
+      if (tab === 'events') {
+        tabEv.className = 'flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm min-w-0';
+        evContainer.classList.remove('hidden');
+        if (voiceSection) voiceSection.classList.remove('hidden');
+        if (floatingMic) floatingMic.classList.remove('hidden');
+      } else if (tab === 'notes') {
+        tabNt.className = 'flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm min-w-0';
+        ntContainer.classList.remove('hidden');
+        noteCatFilter.classList.remove('hidden');
+        if (voiceSection) voiceSection.classList.remove('hidden');
+        if (floatingMic) floatingMic.classList.remove('hidden');
+      } else if (tab === 'docs') {
+        if (isRecording) {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            try { mediaRecorder.stop(); } catch (_) {}
+          }
+          if (recognition) {
+            isRestartingSpeech = false;
+            try { recognition.stop(); } catch (_) {}
+          }
+          isRecording = false;
+          updateMicUI(false);
+        }
+        tabDc.className = 'flex-1 py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-400 shadow-sm min-w-0';
+        dcContainer.classList.remove('hidden');
+        docCatFilter.classList.remove('hidden');
+        docToolbar.classList.remove('hidden');
+        if (voiceSection) voiceSection.classList.add('hidden');
+        if (floatingMic) floatingMic.classList.add('hidden');
+      }
+      renderLists();
+    }
+
+    function renderLists() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const noteCatFilter = document.getElementById('note-category-filter').value;
+      const docCatFilter = document.getElementById('doc-category-filter').value;
+
+      document.getElementById('count-events').textContent = toPersianDigits(state.events.length);
+      document.getElementById('count-notes').textContent = toPersianDigits(state.notes.length);
+      document.getElementById('count-docs').textContent = toPersianDigits(state.documents.length);
+
+      const evContainer = document.getElementById('events-container');
+      const filteredEvents = state.events
+        .filter(ev => ev.title.toLowerCase().includes(query) || ev.jalaliDate.includes(query))
+        .sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          return `${a.dateISO} ${a.time}`.localeCompare(`${b.dateISO} ${b.time}`);
+        });
+
+      const calendarHTML = buildJalaliCalendarHTML(filteredEvents);
+      const eventsListHTML = filteredEvents.length === 0
+        ? `
+          <div class="text-center py-8 px-4 bg-white/60 dark:bg-slate-900/60 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+            <div class="text-3xl mb-2">🗓️</div>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">هنوز برنامه یا جلسه‌ای ثبت نشده است</p>
+            <p class="text-[11px] text-slate-400 mt-1">میکروفون را بزنید یا روی روزهای تقویم شمسی کلیک کنید</p>
+          </div>
+        `
+        : filteredEvents.map(ev => {
+            const hInfo = evaluateJalaliHoliday(ev.dateISO);
+            const cardHolidayClass = hInfo.isHoliday
+              ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800/80'
+              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800';
+            const dateBadgeClass = hInfo.isHoliday
+              ? 'bg-rose-100 dark:bg-rose-900/70 text-rose-700 dark:text-rose-200 font-bold'
+              : 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300';
+
+            return `
+              <div class="rounded-3xl p-4 shadow-sm border transition ${cardHolidayClass} ${ev.completed ? 'opacity-60' : ''}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-start gap-3">
+                    <button onclick="toggleEventComplete('${ev.id}')" class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${ev.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-indigo-400 dark:border-indigo-600'}">
+                      ${ev.completed ? '✓' : ''}
+                    </button>
+                    <div>
+                      <h4 class="text-sm font-bold leading-snug ${ev.completed ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">${escapeHTML(ev.title)}</h4>
+                      <div class="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-medium">
+                        <span class="px-2.5 py-1 rounded-xl ${dateBadgeClass}">📅 ${ev.jalaliDate} (${hInfo.jalaliFull})</span>
+                        <span class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">⏰ ${toPersianDigits(ev.time)}</span>
+                        <span class="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">🔔 ${formatReminderLabel(ev.reminderMinutes)}</span>
+                        ${hInfo.isHoliday ? `<span class="px-2.5 py-1 rounded-xl bg-rose-600 text-white font-extrabold">🔴 ${escapeHTML(hInfo.label)}</span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button onclick='generateAndDownloadICS(${JSON.stringify(ev).replace(/'/g, "&#39;")})' class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold transition active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>افزودن به تقویم گوشی</span>
+                  </button>
+
+                  <div class="flex items-center gap-1">
+                    <button onclick="openEditModal('${ev.id}', 'event')" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="ویرایش">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button onclick="deleteItem('${ev.id}', 'event')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="حذف">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      evContainer.innerHTML = `<div id="jalali-calendar-wrapper">${calendarHTML}</div><div class="space-y-2.5">${eventsListHTML}</div>`;
+
+      const ntContainer = document.getElementById('notes-container');
+      const filteredNotes = state.notes.filter(nt => {
+        const matchesQuery = nt.title.toLowerCase().includes(query) ||
+          (nt.person && nt.person.toLowerCase().includes(query)) ||
+          (nt.amount && nt.amount.toLowerCase().includes(query));
+        const matchesCat = noteCatFilter === 'all' || nt.category === noteCatFilter;
+        return matchesQuery && matchesCat;
+      });
+
+      if (filteredNotes.length === 0) {
+        ntContainer.innerHTML = `
+          <div class="text-center py-12 px-4 bg-white/60 dark:bg-slate-900/60 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+            <div class="text-3xl mb-2">📝</div>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">هنوز یادداشتی ثبت نشده است</p>
+            <p class="text-[11px] text-slate-400 mt-1">میکروفون را بزنید و بگویید: «۱۰ تومن به حسن قرض دادم»</p>
+          </div>
+        `;
+      } else {
+        ntContainer.innerHTML = filteredNotes.map(nt => {
+          const badgeColor = nt.category === 'مالی / قرض'
+            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+            : nt.category === 'خرید'
+            ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+
+          return `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800">
+              <div class="flex items-start justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-xl text-[11px] font-bold ${badgeColor}">${nt.category}</span>
+                <span class="text-[11px] text-slate-400">${nt.jalaliTimestamp}</span>
+              </div>
+
+              <p class="text-sm font-bold text-slate-900 dark:text-white mt-2.5 leading-relaxed">${escapeHTML(nt.title)}</p>
+
+              ${(nt.amount || nt.person) ? `
+                <div class="flex flex-wrap gap-2 mt-2.5 text-[11px] font-semibold">
+                  ${nt.amount ? `<span class="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">💰 ${escapeHTML(nt.amount)}</span>` : ''}
+                  ${nt.person ? `<span class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">👤 ${escapeHTML(nt.person)}</span>` : ''}
+                </div>
+              ` : ''}
+
+              <div class="flex items-center justify-end gap-1 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                <button onclick="openEditModal('${nt.id}', 'note')" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="ویرایش">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+                <button onclick="deleteItem('${nt.id}', 'note')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="حذف">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const dcContainer = document.getElementById('docs-container');
+      const filteredDocs = (state.documents || []).filter(doc => {
+        const matchesQuery =
+          (doc.title && doc.title.toLowerCase().includes(query)) ||
+          (doc.docNumber && doc.docNumber.toLowerCase().includes(query)) ||
+          (doc.notes && doc.notes.toLowerCase().includes(query)) ||
+          (doc.category && doc.category.toLowerCase().includes(query));
+        const matchesCat = docCatFilter === 'all' || doc.category === docCatFilter;
+        return matchesQuery && matchesCat;
+      });
+
+      if (filteredDocs.length === 0) {
+        dcContainer.innerHTML = `
+          <div class="text-center py-10 px-4 bg-white/60 dark:bg-slate-900/60 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+            <div class="text-3xl mb-2">🪪</div>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">هنوز سند یا مدرکی ذخیره نشده است</p>
+            <p class="text-[11px] text-slate-400 mt-1">روی دکمه «افزودن سند یا مدرک جدید» بزنید تا عکس و اطلاعات مدرک را ذخیره کنید</p>
+          </div>
+        `;
+      } else {
+        dcContainer.innerHTML = filteredDocs.map(doc => `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">${escapeHTML(doc.category || 'سایر مدارک')}</span>
+                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">${escapeHTML(doc.title)}</h4>
+              </div>
+              <span class="text-[10px] text-slate-400 shrink-0">${escapeHTML(doc.jalaliTimestamp || '')}</span>
+            </div>
+
+            ${(doc.docNumber || doc.expiryDate || doc.notes) ? `
+              <div class="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-2.5 space-y-1 text-[11px]">
+                ${doc.docNumber ? `<div><span class="text-slate-400">شماره / شناسه:</span> <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHTML(doc.docNumber)}</span></div>` : ''}
+                ${doc.expiryDate ? `<div><span class="text-slate-400">انقضا / اعتبار:</span> <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHTML(doc.expiryDate)}</span></div>` : ''}
+                ${doc.notes ? `<div class="text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHTML(doc.notes)}</div>` : ''}
+              </div>
+            ` : ''}
+
+            ${(doc.frontImage || doc.backImage) ? `
+              <div class="grid grid-cols-2 gap-2">
+                ${doc.frontImage ? `
+                  <button type="button" onclick="openDocumentLightbox('${doc.id}', 'front')" class="group relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 h-24 bg-slate-100 dark:bg-slate-800">
+                    <img src="${doc.frontImage}" alt="روی مدرک" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                    <span class="absolute bottom-1 right-1 px-2 py-0.5 rounded-lg bg-black/65 text-white text-[10px] font-bold">🔍 روی مدرک</span>
+                  </button>
+                ` : ''}
+                ${doc.backImage ? `
+                  <button type="button" onclick="openDocumentLightbox('${doc.id}', 'back')" class="group relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 h-24 bg-slate-100 dark:bg-slate-800">
+                    <img src="${doc.backImage}" alt="پشت مدرک" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                    <span class="absolute bottom-1 right-1 px-2 py-0.5 rounded-lg bg-black/65 text-white text-[10px] font-bold">🔍 پشت مدرک</span>
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <div class="flex items-center justify-between gap-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="openDocumentShareModal('${doc.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition active:scale-95">
+                  📤 اشتراک‌گذاری
+                </button>
+                <button type="button" onclick="quickCopyDocDetails('${doc.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition active:scale-95">
+                  کپی
+                </button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="openDocumentModal('${doc.id}')" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="ویرایش">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+                <button type="button" onclick="deleteDocumentItem('${doc.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="حذف">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function toggleEventComplete(id) {
+      const ev = state.events.find(e => e.id === id);
+      if (ev) {
+        ev.completed = !ev.completed;
+        persistState();
+        renderLists();
+      }
+    }
+
+    function deleteItem(id, type) {
+      if (type === 'event') {
+        state.events = state.events.filter(e => e.id !== id);
+      } else {
+        state.notes = state.notes.filter(n => n.id !== id);
+      }
+      if (state.latestParsedItem && state.latestParsedItem.id === id) {
+        dismissConfirmation();
+      }
+      persistState();
+      renderLists();
+      showToast('حذف شد');
+    }
+
+    
+    function populateJalaliYearMonthPickers(yearSelectId, monthSelectId, selectedYear, selectedMonth) {
+      const yearSel = document.getElementById(yearSelectId);
+      const monthSel = document.getElementById(monthSelectId);
+      if (!yearSel || !monthSel) return;
+      const baseYear = selectedYear || 1405;
+      const years = [];
+      for (let y = baseYear - 2; y <= baseYear + 5; y++) {
+        years.push(`<option value="${y}" ${y === baseYear ? 'selected' : ''}>${toPersianDigits(y)}</option>`);
+      }
+      yearSel.innerHTML = years.join('');
+      const months = [];
+      for (let m = 1; m <= 12; m++) {
+        months.push(`<option value="${m}" ${m === (selectedMonth || 1) ? 'selected' : ''}>${JALALI_MONTHS[m - 1]}</option>`);
+      }
+      monthSel.innerHTML = months.join('');
+    }
+    
+    function populateJalaliDayOptions(yearSelectId, monthSelectId, daySelectId, preferredDay = null) {
+      const yearSel = document.getElementById(yearSelectId);
+      const monthSel = document.getElementById(monthSelectId);
+      const daySel = document.getElementById(daySelectId);
+      if (!yearSel || !monthSel || !daySel) return;
+
+      const jy = parseInt(yearSel.value, 10);
+      const jm = parseInt(monthSel.value, 10);
+      const maxDays = getJalaliMonthDays(jy, jm);
+      const currentVal = preferredDay || parseInt(daySel.value, 10) || 1;
+      const validDay = Math.min(maxDays, Math.max(1, currentVal));
+
+      const options = [];
+      for (let d = 1; d <= maxDays; d++) {
+        const dt = jalaliToDateObj(jy, jm, d);
+        const wName = PERSIAN_WEEKDAYS[dt.getDay()];
+        const hInfo = evaluateJalaliHoliday(dt);
+        options.push(`<option value="${d}" ${d === validDay ? 'selected' : ''}>${toPersianDigits(d)} (${wName}${hInfo.isHoliday ? ' • تعطیل' : ''})</option>`);
+      }
+      daySel.innerHTML = options.join('');
+    }
+
+    function updateEditHolidayBannerFromISO(isoDate) {
+      const banner = document.getElementById('edit-jalali-holiday-banner');
+      if (!banner || !isoDate) return;
+      const hInfo = evaluateJalaliHoliday(isoDate);
+      banner.classList.remove('hidden', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-700', 'dark:text-rose-200', 'border-rose-300', 'dark:border-rose-800', 'bg-emerald-50', 'dark:bg-emerald-950/40', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-200', 'dark:border-emerald-800/60');
+
+      if (hInfo.isHoliday) {
+        banner.classList.add('bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-700', 'dark:text-rose-200', 'border-rose-300', 'dark:border-rose-800');
+        banner.textContent = `🔴 توجه: ${hInfo.jalaliLong} (${hInfo.jalaliFull}) یک ${hInfo.label} است.`;
+      } else {
+        banner.classList.add('bg-emerald-50', 'dark:bg-emerald-950/40', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-200', 'dark:border-emerald-800/60');
+        banner.textContent = `📅 ${hInfo.jalaliLong} (${hInfo.jalaliFull}) — روز کاری`;
+      }
+    }
+
+    function onJalaliEditPickerChange() {
+      const jy = parseInt(document.getElementById('edit-jalali-year').value, 10);
+      const jm = parseInt(document.getElementById('edit-jalali-month').value, 10);
+      const jd = parseInt(document.getElementById('edit-jalali-day').value, 10);
+      const dt = jalaliToDateObj(jy, jm, jd);
+      const iso = formatISODate(dt);
+      document.getElementById('edit-date').value = iso;
+      updateEditHolidayBannerFromISO(iso);
+    }
+
+    function shiftJalaliCalendarMonth(deltaMonths) {
+      let { jy, jm } = state.calendarView;
+      jm += deltaMonths;
+      while (jm > 12) {
+        jm -= 12;
+        jy += 1;
+      }
+      while (jm < 1) {
+        jm += 12;
+        jy -= 1;
+      }
+      state.calendarView.jy = jy;
+      state.calendarView.jm = jm;
+      renderJalaliCalendar();
+    }
+
+    function jumpJalaliCalendarToToday() {
+      const now = new Date();
+      const j = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      state.calendarView.jy = j.jy;
+      state.calendarView.jm = j.jm;
+      state.calendarView.selectedISO = formatISODate(now);
+      renderJalaliCalendar();
+    }
+
+    function selectJalaliCalendarDay(isoDate) {
+      state.calendarView.selectedISO = isoDate;
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const j = gregorianToJalali(y, m, d);
+      state.calendarView.jy = j.jy;
+      state.calendarView.jm = j.jm;
+      renderJalaliCalendar();
+    }
+
+    function quickAddEventOnSelectedDay(isoDate) {
+      const hInfo = evaluateJalaliHoliday(isoDate);
+      const prefill = `${hInfo.jalaliLong} ساعت ۱۰ `;
+      const input = document.getElementById('manual-input');
+      if (input) {
+        input.value = prefill;
+        input.focus();
+      }
+      if (hInfo.isHoliday) {
+        showToast(`🔴 تاریخ انتخابی (${hInfo.jalaliFull}) روز تعطیل است؛ عنوان برنامه را تکمیل کنید`);
+      } else {
+        showToast(`تاریخ ${hInfo.jalaliFull} برای ثبت برنامه آماده شد`);
+      }
+    }
+
+    function buildJalaliCalendarHTML(eventsList = state.events) {
+      const view = state.calendarView || { jy: 1405, jm: 9, selectedISO: formatISODate(new Date()) };
+      const { jy, jm, selectedISO } = view;
+      const todayISO = formatISODate(new Date());
+      const daysInMonth = getJalaliMonthDays(jy, jm);
+      const firstDayDate = jalaliToDateObj(jy, jm, 1);
+      // شنبه = 0 تا جمعه = 6
+      const startCol = (firstDayDate.getDay() + 1) % 7;
+
+      const selectedInfo = evaluateJalaliHoliday(selectedISO);
+      const dayEvents = (eventsList || []).filter(ev => ev.dateISO === selectedISO);
+
+      const weekHeaders = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
+        .map((w, idx) => `<div class="text-center text-[10px] font-extrabold py-1 ${idx === 6 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}">${w}</div>`)
+        .join('');
+
+      const cells = [];
+      for (let i = 0; i < startCol; i++) {
+        cells.push(`<div class="h-9 rounded-xl bg-transparent"></div>`);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = jalaliToDateObj(jy, jm, d);
+        const iso = formatISODate(dt);
+        const hInfo = evaluateJalaliHoliday(dt);
+        const isToday = iso === todayISO;
+        const isSelected = iso === selectedISO;
+        const countForDay = (state.events || []).filter(ev => ev.dateISO === iso).length;
+
+        let cellStyle = 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-400';
+        if (hInfo.isHoliday) {
+          cellStyle = 'bg-rose-100/90 dark:bg-rose-950/75 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-700 font-extrabold hover:bg-rose-200/80 dark:hover:bg-rose-900/80';
+        }
+        if (isToday) {
+          cellStyle += ' ring-2 ring-indigo-500/80';
+        }
+        if (isSelected) {
+          cellStyle = hInfo.isHoliday
+            ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-300 font-extrabold shadow-sm'
+            : 'bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-300 font-extrabold shadow-sm';
+        }
+
+        cells.push(`
+          <button
+            type="button"
+            onclick="selectJalaliCalendarDay('${iso}')"
+            title="${escapeHTML(hInfo.jalaliLong + (hInfo.isHoliday ? ' - ' + hInfo.label : ''))}"
+            class="relative h-9 rounded-xl border text-xs flex flex-col items-center justify-center transition active:scale-95 ${cellStyle}"
+          >
+            <span>${toPersianDigits(d)}</span>
+            ${countForDay > 0 ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : (hInfo.isHoliday ? 'bg-rose-600 dark:bg-rose-300' : 'bg-indigo-600 dark:bg-indigo-400')} mt-0.5"></span>` : ''}
+          </button>
+        `);
+      }
+
+      const selectedEventsHTML = dayEvents.length > 0
+        ? dayEvents.map(ev => `
+            <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-[11px]">
+              <span class="font-bold text-slate-800 dark:text-slate-100 truncate">• ${escapeHTML(ev.title)}</span>
+              <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">${toPersianDigits(ev.time)}</span>
+            </div>
+          `).join('')
+        : `<p class="text-[11px] text-slate-500 dark:text-slate-400">در این روز شمسی برنامه‌ای ثبت نشده است.</p>`;
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5 mb-2.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="shiftJalaliCalendarMonth(-1)" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold" title="ماه شمسی قبل">▶</button>
+              <div class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
+                ${JALALI_MONTHS[jm - 1]} ${toPersianDigits(jy)}
+              </div>
+              <button type="button" onclick="shiftJalaliCalendarMonth(1)" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold" title="ماه شمسی بعد">◀</button>
+            </div>
+
+            <button type="button" onclick="jumpJalaliCalendarToToday()" class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+              امروز
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 px-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-400 inline-block"></span> روز تعطیل رسمی / جمعه</span>
+            <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600 inline-block"></span> دارای برنامه</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1">${weekHeaders}</div>
+          <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
+
+          <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                ${escapeHTML(selectedInfo.jalaliLong)} (${selectedInfo.jalaliFull})
+              </div>
+              ${selectedInfo.isHoliday
+                ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">🔴 ${escapeHTML(selectedInfo.label)}</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">روز کاری</span>`
+              }
+            </div>
+
+            <div class="space-y-1.5">${selectedEventsHTML}</div>
+
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" onclick="quickAddEventOnSelectedDay('${selectedISO}')" class="flex-1 py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition active:scale-95">
+                + ثبت برنامه در این روز
+              </button>
+              <button type="button" onclick="toggleCustomHoliday('${selectedISO}')" class="py-2 px-2.5 rounded-xl ${selectedInfo.isCustomHoliday ? 'bg-rose-600 text-white' : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'} text-[11px] font-bold transition active:scale-95">
+                ${selectedInfo.isCustomHoliday ? 'لغو تعطیل دستی' : 'علامت تعطیل'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderJalaliCalendar() {
+      const wrapper = document.getElementById('jalali-calendar-wrapper');
+      if (wrapper) {
+        wrapper.innerHTML = buildJalaliCalendarHTML(state.events);
+      }
+    }
+
+    function openEditModal(id, type) {
+      document.getElementById('edit-item-id').value = id;
+      document.getElementById('edit-item-type').value = type;
+
+      const evFields = document.getElementById('edit-event-fields');
+      const ntFields = document.getElementById('edit-note-fields');
+
+      if (type === 'event') {
+        const ev = state.events.find(e => e.id === id);
+        if (!ev) return;
+        evFields.classList.remove('hidden');
+        ntFields.classList.add('hidden');
+        document.getElementById('edit-title').value = ev.title;
+        const isoVal = ev.dateISO || formatISODate(new Date());
+        document.getElementById('edit-date').value = isoVal;
+        const [gy, gm, gd] = isoVal.split('-').map(Number);
+        const j = gregorianToJalali(gy, gm, gd);
+        populateJalaliYearMonthPickers('edit-jalali-year', 'edit-jalali-month', j.jy, j.jm);
+        populateJalaliDayOptions('edit-jalali-year', 'edit-jalali-month', 'edit-jalali-day', j.jd);
+        updateEditHolidayBannerFromISO(isoVal);
+        document.getElementById('edit-time').value = ev.time;
+        document.getElementById('edit-reminder').value = String(ev.reminderMinutes);
+      } else {
+        const nt = state.notes.find(n => n.id === id);
+        if (!nt) return;
+        evFields.classList.add('hidden');
+        ntFields.classList.remove('hidden');
+        document.getElementById('edit-title').value = nt.title;
+        document.getElementById('edit-note-category').value = nt.category;
+        document.getElementById('edit-note-amount').value = nt.amount || '';
+        document.getElementById('edit-note-person').value = nt.person || '';
+      }
+
+      openModal('edit-modal');
+    }
+
+    function saveEditedItem() {
+      const id = document.getElementById('edit-item-id').value;
+      const type = document.getElementById('edit-item-type').value;
+      const newTitle = document.getElementById('edit-title').value.trim();
+      if (!newTitle) return;
+
+      if (type === 'event') {
+        const ev = state.events.find(e => e.id === id);
+        if (ev) {
+          ev.title = newTitle;
+          const jy = parseInt(document.getElementById('edit-jalali-year').value, 10);
+          const jm = parseInt(document.getElementById('edit-jalali-month').value, 10);
+          const jd = parseInt(document.getElementById('edit-jalali-day').value, 10);
+          const dt = jalaliToDateObj(jy, jm, jd);
+          ev.dateISO = formatISODate(dt);
+          ev.time = document.getElementById('edit-time').value;
+          ev.reminderMinutes = parseInt(document.getElementById('edit-reminder').value, 10) || 120;
+          ev.jalaliDate = formatJalaliShort(dt);
+          ev.notified = false;
+          const hInfo = evaluateJalaliHoliday(ev.dateISO);
+          if (hInfo.isHoliday) {
+            showToast(`🔴 تاریخ انتخابی (${hInfo.jalaliFull}) روز تعطیل است`);
+          }
+          if (state.latestParsedItem && state.latestParsedItem.id === id) {
+            showConfirmationCard(ev);
+          }
+        }
+      } else {
+        const nt = state.notes.find(n => n.id === id);
+        if (nt) {
+          nt.title = newTitle;
+          nt.category = document.getElementById('edit-note-category').value;
+          nt.amount = document.getElementById('edit-note-amount').value.trim();
+          nt.person = document.getElementById('edit-note-person').value.trim();
+          if (state.latestParsedItem && state.latestParsedItem.id === id) {
+            showConfirmationCard(nt);
+          }
+        }
+      }
+
+      persistState();
+      renderLists();
+      closeModal('edit-modal');
+      showToast('تغییرات ذخیره شد ✓');
+    }
+
+    /*************************************************************************
+     * ۹. سیستم یادآور هوشمند درون‌برنامه‌ای (Notifications + Web Audio Chime)
+     *************************************************************************/
+    function checkNotificationBanner() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        document.getElementById('notif-banner').classList.remove('hidden');
+      }
+    }
+
+    function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('مرورگر شما از نوتیفیکیشن پشتیبانی نمی‌کند');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        document.getElementById('notif-banner').classList.add('hidden');
+        if (perm === 'granted') {
+          showToast('اعلان‌های یادآوری فعال شد 🔔');
+        }
+      });
+    }
+
+    function playReminderChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.5);
+        });
+      } catch (e) {
+        console.warn('پخش صدا ممکن نشد:', e);
+      }
+    }
+
+    function startReminderWatcher() {
+      setInterval(() => {
+        const now = new Date();
+        let changed = false;
+
+        state.events.forEach(ev => {
+          if (ev.completed || ev.notified) return;
+          const [y, m, d] = ev.dateISO.split('-').map(Number);
+          const [hr, min] = ev.time.split(':').map(Number);
+          const eventTime = new Date(y, m - 1, d, hr, min, 0);
+          const triggerTime = new Date(eventTime.getTime() - (ev.reminderMinutes || 120) * 60 * 1000);
+
+          if (now >= triggerTime && now <= new Date(eventTime.getTime() + 15 * 60 * 1000)) {
+            ev.notified = true;
+            changed = true;
+            playReminderChime();
+            showToast(`🔔 یادآوری: ${ev.title} (ساعت ${toPersianDigits(ev.time)})`);
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification('یادآوری برنامه', {
+                body: `${ev.title} - ${ev.jalaliDate} ساعت ${toPersianDigits(ev.time)}`
+              });
+            }
+          }
+        });
+
+        if (changed) persistState();
+      }, 20000);
+    }
+
+    /*************************************************************************
+     * ۱۰. ابزارهای کمکی رابط کاربری و پشتیبان‌گیری JSON
+     *************************************************************************/
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      state.settings.darkMode = isDark;
+      persistState();
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const box = document.getElementById('toast-box');
+      box.textContent = message;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3400);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify({
+        events: state.events,
+        notes: state.notes,
+        documents: state.documents,
+        customHolidays: state.customHolidays || []
+      }, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `voice_planner_backup_${formatISODate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('فایل پشتیبان (شامل مدارک و تعطیلات) دانلود شد ✓');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.events)) state.events = parsed.events;
+          if (Array.isArray(parsed.notes)) state.notes = parsed.notes;
+          if (Array.isArray(parsed.documents)) state.documents = parsed.documents;
+          if (Array.isArray(parsed.customHolidays)) state.customHolidays = parsed.customHolidays;
+          persistState();
+          renderLists();
+          closeModal('settings-modal');
+          showToast('اطلاعات، مدارک و تعطیلات با موفقیت بازیابی شد ✓');
+        } catch (err) {
+          showToast('فایل پشتیبان معتبر نیست');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const now = new Date();
+      const hToday = evaluateJalaliHoliday(now);
+      const headerDateEl = document.getElementById('header-jalali-date');
+      headerDateEl.textContent = hToday.isHoliday
+        ? `${hToday.jalaliLong} • ${hToday.label}`
+        : hToday.jalaliLong;
+      if (hToday.isHoliday) {
+        headerDateEl.className = 'text-[11px] text-rose-600 dark:text-rose-400 font-bold truncate';
+      }
+      loadState();
+      const jNow = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      state.calendarView = { jy: jNow.jy, jm: jNow.jm, selectedISO: formatISODate(now) };
+      renderLists();
+      initSpeechRecognition();
+      checkNotificationBanner();
+      startReminderWatcher();
+    });
+  </script>
+</body>
+</html>
